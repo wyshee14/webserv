@@ -3,21 +3,21 @@
 #include <vector>
 
 Multiplexer::Multiplexer(const std::vector<ListenSocket>& ltsocks)  : epollfd(-1) {
-	std::vector<ListenSocket>::const_iterator it;
-	for (it = ltsocks.begin(); it != ltsocks.end(); it++)
-	{
-		std::cout << it->Getlsfd() << std::endl;
-	}
+	// std::vector<ListenSocket>::const_iterator it;
+	// for (it = ltsocks.begin(); it != ltsocks.end(); it++)
+	// {
+	// 	std::cout << it->Getlsfd() << std::endl;
+	// }
 	
 	for (size_t i = 0; i < ltsocks.size(); i++)
 	{
 		listSocks[ltsocks[i].Getlsfd()];
 	}
-	std::map<int, std::vector<int> >::const_iterator iter;
-	for (iter = listSocks.begin(); iter != listSocks.end(); iter++)
-	{
-		std::cout << iter->first << std::endl;
-	}
+	// std::map<int, std::vector<int> >::const_iterator iter;
+	// for (iter = listSocks.begin(); iter != listSocks.end(); iter++)
+	// {
+	// 	std::cout << iter->first << std::endl;
+	// }
 	std::cout << "Multiplexer object created" << std::endl; 
 }
 
@@ -26,7 +26,7 @@ void Multiplexer::epollCreation() {
 	if (epollfd == -1)
 		throw EventException(epollfd, EventException::EPOLLCREATIONEXCEPTION);
 
-	std::cout << "epoll creation successful\n";
+	std::cout << "Epoll creation successful\n";
 }
 
 void Multiplexer::addlsToEpoll() {
@@ -38,7 +38,7 @@ void Multiplexer::addlsToEpoll() {
 		ev.events = EPOLLIN;
 		if (epoll_ctl(epollfd, EPOLL_CTL_ADD, listensocket, &ev) == -1)
 				throw EventException(errno, EventException::LISTENSOCKETEPOLLCTLADDEXCEPTION);
-		std::cout << " listen socket added to epoll succeed\n";
+		std::cout << "Listen socket added to epoll succeed\n";
 	}
 }
 
@@ -61,8 +61,9 @@ int set_nonblocking(int sock_fd) {
 	return (sock_fd);
 }
 
-void printMapClientfds(std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist)
+void printMapClientfdsObjects(std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist)
 {
+	std::cout << "----------{ListenSocket FD and Client FD Map}----------" << std::endl;
 	std::map<int, std::vector<int> >::const_iterator it;
 	for (it = list.begin(); it != list.end();  it++)
 	{
@@ -72,29 +73,46 @@ void printMapClientfds(std::map<int, std::vector<int> >& list, std::map<int, int
 			std::cout << it->second.at(i) <<  " ";
 		}
 		std::cout << "\n";
-		std::cout << "size: " << it->second.size() << "\n" << std::endl;
+		std::cout << "size: " << it->second.size() << std::endl;
 	}
+	std::cout << "--------------------{End of Print}---------------------\n" << std::endl;
+
+	std::cout << "----------{Client FD and ListenSocket FD Map}----------" << std::endl;
 	std::map<int, int >::const_iterator iter;
+	if (reverselist.empty())
+		std::cout << "Client Object map container is empty" << std::endl;
 	for (iter = reverselist.begin(); iter != reverselist.end(); iter++)
 	{
 		std::cout << "key(client): " << iter->first << " --> value(listen): " << iter->second << std::endl;
 	}
+	std::cout << "--------------------{End of Print}---------------------\n" << std::endl;
+
+	std::cout << "----------{Client FD and Client Object Map}----------" << std::endl;
+	std::map<int, Client>::iterator itr;
+	if (Clientlist.empty())
+		std::cout << "Client Object map container is empty" << std::endl;
+	for (itr = Clientlist.begin(); itr != Clientlist.end(); itr++)
+	{
+		std::cout << "key(clientfd): " << itr->first << " --> value(clientobj requestCount): " << itr->second.getRequestCount() << std::endl;
+	}
+	std::cout << "-------------------{End of Print}--------------------\n" << std::endl;
 }
 
-void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist)
+void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist)
 {
 	int listen = reverselist[session];
 	std::vector<int>& clients =  list[listen];
 	clients.erase(remove(clients.begin(), clients.end(), session), clients.end());
 	reverselist.erase(session);
+	Clientlist.erase(session);
 }
 
-void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epoll is event driven fd manager
+void Multiplexer::eventLoop() {
 	epollCreation();
 	addlsToEpoll();
 	while (1)
 	{
-		std::cout << "i am back up on the while loop" << std::endl;
+		printMapClientfdsObjects(listSocks, clientToListen, clientFdToObject);
 		int nfds = epoll_wait(epollfd, events, 10, -1);
 		if (nfds == -1)
 		{
@@ -115,7 +133,7 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					//should continue with the event loop
 				}
 				ev.data.fd = connec;
-				ev.events = EPOLLIN; //!client sockets need to have both epollin and epollout ?
+				ev.events = EPOLLIN;
 				connec = set_nonblocking(connec);
 				this->clientToListen[connec] = ready_fd;
 				this->clientFdToObject[connec] = Client();
@@ -128,7 +146,7 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					it->second.push_back(connec);
 					this->clientToListen[connec] = ready_fd;
 					std::cout << "client socket successfully added to epoll\n";
-					printMapClientfds(this->listSocks, this->clientToListen);
+					printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
 				}
 			}
 			else
@@ -148,15 +166,15 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					ssize_t bytes_read = read(session, &buffer, BUFFERSIZE);
 					if (bytes_read > 0)
 					{
-						std::cout << "i am about to write what is being read" << std::endl;
-						write(STDOUT_FILENO, buffer, bytes_read);
+						// std::cout << "i am about to write what is being read" << std::endl;
+						// write(STDOUT_FILENO, buffer, bytes_read);
 
 						Client& clientObj = this->clientFdToObject[session];
 
-						std::cout << "bfr recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
+						// std::cout << "bfr recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
 						clientObj.getRecvBuffer().append(buffer, bytes_read);
-						std::cout << "after recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
-						std::cout << "what is clientObj current state: " << clientObj.getState() << std::endl;
+						// std::cout << "after recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
+						// std::cout << "what is clientObj current state: " << clientObj.getState() << std::endl;
 
 						if (clientObj.getState() == IDLE)
 							clientObj.setState(READING);
@@ -172,13 +190,13 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					else if (bytes_read == 0)
 					{
 						close(session);
-						removeClientfd(session, this->listSocks, this->clientToListen);
-						printMapClientfds(this->listSocks, this->clientToListen);
+						removeClientfd(session, this->listSocks, this->clientToListen, this->clientFdToObject);
+						printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
 					}
 					else
 					{
 						std::cerr << "File descriptor " << session << " failed to read: " << strerror(errno) << std::endl;
-						removeClientfd(session, this->listSocks, this->clientToListen);
+						removeClientfd(session, this->listSocks, this->clientToListen, this->clientFdToObject);
 						close(session);
 					}
 				}
@@ -188,23 +206,33 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					int session = events[n].data.fd;
 					Client &ClientObj = clientFdToObject[session];
 					std::string& send_buffer = ClientObj.getSendBuffer();
-					ssize_t bytes_sent = send(session, send_buffer.c_str(), send_buffer.size(), 0);
-					if (bytes_sent <= 0)
+					ssize_t bytes_sent = send(session, send_buffer.c_str() + ClientObj.getAccumBytes(), send_buffer.size() - ClientObj.getAccumBytes(), 0);
+					ClientObj.setAccumBytes(bytes_sent);
+					if (bytes_sent < 0)
 					{
 					    epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
+					    removeClientfd(session, this->listSocks, this->clientToListen, clientFdToObject);
 					    close(session);
-					    removeClientfd(session, this->listSocks, this->clientToListen);
 					    throw EventException(errno, EventException::CLIENTSOCKETEPOLLCTLADDEXCEPTION);
 					}
-					if (static_cast<size_t>(bytes_sent) < send_buffer.size())
+					if (ClientObj.getAccumBytes() < send_buffer.size())
 					{
 						std::cout << "i am in the bytes not equal size" << std::endl;
-						send_buffer.erase(0, bytes_sent);
 					}
-					else if (static_cast<size_t>(bytes_sent) == send_buffer.size())
+					else if (ClientObj.getAccumBytes() == send_buffer.size())
 					{
-						send_buffer.erase(0, bytes_sent);
 						ClientObj.setState(IDLE);
+						if (ClientObj.getSendBuffer().find("Connection: close") != std::string::npos)
+						{
+							removeClientfd(session, listSocks, clientToListen, clientFdToObject);
+							if (!ClientObj.getRecvBuffer().empty())
+								ClientObj.getRecvBuffer().clear();
+							ClientObj.resetBytes();
+							epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
+							close(session);
+							continue;
+						}
+						ClientObj.resetBytes();
 						if (!ClientObj.getRecvBuffer().empty())
 						{
 							ClientObj.setState(READING);
@@ -212,8 +240,6 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 						}
 						if (ClientObj.getState() != WRITING)
 						{
-							std::cout << "Removing EPOLLOUT from client state" << std::endl;
-							std::cout << "client state: " << ClientObj.getState() << std::endl;
 							epoll_event ev;
 							ev.events = EPOLLIN;
 							ev.data.fd = session;
@@ -222,7 +248,6 @@ void Multiplexer::eventLoop() { //nonblocking sockets keeps it non blocking, epo
 					}
 				}
 			}
-			std::cout << "i am here about to end the for loop iteration" << std::endl;
 		}
 	}
 }

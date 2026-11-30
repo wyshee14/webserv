@@ -19,8 +19,6 @@ void MasterProcess::errorCloseSockets() {
 }
 
 int MasterProcess::SocketBuilder() {
-	std::cout << "size of config " << config.size() << std::endl;
-	std::cout << "entering SocketBuilder" << std::endl;
 	size_t totalSockets = 0;
 	for (size_t i = 0; i < config.size(); i++)
 	{
@@ -32,12 +30,8 @@ int MasterProcess::SocketBuilder() {
 		const std::vector<ListenDirective> &ref = config[i].getListenEndpoint();
 		for (size_t i = 0; i < ref.size(); i++)
 		{
-			std::cout << lsocs.size() << std::endl;
-			std::cout << ref[i].port << std::endl;
-			std::cout << ref[i].address << std::endl;
 			lsocs.push_back(ListenSocket(ref[i].port, ref[i].address));
 		}
-		std::cout << "-----------------one iteration of directive done--------------\n";
 	}
 	try {
 		for (size_t i = 0; i < lsocs.size(); i++)

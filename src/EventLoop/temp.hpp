@@ -4,6 +4,8 @@
 # include <iostream>
 # include <cstdlib>
 
+# define KEEPALIVE_REQUEST 100 //DEFINE REQUEST COUNT LIMIT
+
 enum parserstate {
 	READING_HEADER,
 	READING_BODY,
@@ -21,8 +23,8 @@ class temp {
 		temp();
 		void setParserState(parserstate state);
 		parserstate getParserState();
-		parserstate engine(std::string& write_buffer);
-		parserstate parsing(std::string& read_buffer);
+		parserstate engine(std::string& write_buffer, int& requestCount);
+		parserstate parsing(std::string& read_buffer, int& requestCount);
 		~temp();
 
 };

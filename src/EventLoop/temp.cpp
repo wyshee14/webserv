@@ -12,7 +12,7 @@ parserstate temp::getParserState() {
 	return (_state);
 }
 
-parserstate temp::parsing(std::string& recv_buffer) {
+parserstate temp::parsing(std::string& recv_buffer, int& requestCount) {
     // 1. HEADER STAGE: Look for the blank line "\r\n\r\n"
     if (_state == READING_HEADER)
 	{
@@ -31,14 +31,16 @@ parserstate temp::parsing(std::string& recv_buffer) {
         // Erase headers + the 4-byte "\r\n\r\n" delimiter from recv_buffer
         recv_buffer.erase(0, header_end + 4);
         // Decide if we need to read a body or if we are already done
-        if (_header.find("Content-Length") != _header.size())
+        if (_header.find("Content-Length") != std::string::npos)
 		{
 			std::string raw_content = _header.substr(_header.find("Content-Length: ") + 16, _header.size() - 17);
             _content_length = std::strtoul(raw_content.c_str(), NULL, 10);
             _state = (_content_length > 0) ? READING_BODY : RESPONSE;
+			requestCount += 1; 
         }
 		else
 		{
+			requestCount += 1; 
 			return RESPONSE;// No body (e.g., standard GET)
 		}
 	}
@@ -63,12 +65,14 @@ parserstate temp::parsing(std::string& recv_buffer) {
     return _state;
 }
 
-parserstate temp::engine(std::string& write_buffer) {
+parserstate temp::engine(std::string& write_buffer, int& requsetCount) {
 	std::cout << "*engine* before append: " << write_buffer << std::endl;
 	std::cout << "_header: " << _header << std::endl;
 	std::cout << "_body: " << _body << std::endl;
 	write_buffer.append("-----RESPONSE SUCCESSFUL----\n");
 	write_buffer.append(_header);
+	if (requsetCount == KEEPALIVE_REQUEST)
+		write_buffer.append("\nConnection: close\r\n");
 	if (_body.size() > 0)
 		write_buffer.append(_body);
 	write_buffer.append("\n");

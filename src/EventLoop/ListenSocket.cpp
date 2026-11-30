@@ -3,7 +3,8 @@
 
 ListenSocket::ListenSocket(int Port, std::string IPaddr) : _pass(false), _portNum(Port), _IPAddr(IPaddr), _lsfd(-1) {
 	std::cout << "ListenSocket Object created" << std::endl;
-	std::cout << "ListenSocket address: " << _IPAddr << std::endl;
+	std::cout << "ListenSocket Address: " << _IPAddr << std::endl;
+	std::cout << "ListenSocket Port: "<< _portNum << std::endl;
 }
 
 ListenSocket::ListenSocket(const ListenSocket& object) {
@@ -21,11 +22,9 @@ void ListenSocket::socketSetup() {
 
 	if(this->_lsfd >= 0)
 	{
-		std::cout << "socket successfully created" << std::endl;
-		std::cout << _portNum << std::endl;
-		std::cout << _IPAddr << std::endl;
-		_sockInfo.sin_family = AF_INET; // what family type of data is using (IPV4)
-		_sockInfo.sin_port = htons(_portNum); // port number (htons to convert byte order from network (big endian) to host (little/big endian))
+		std::cout << "Socket successfully created" << std::endl;
+		_sockInfo.sin_family = AF_INET; 
+		_sockInfo.sin_port = htons(_portNum);
 
 		addrinfo hints;
 		addrinfo *res;
@@ -34,7 +33,6 @@ void ListenSocket::socketSetup() {
 		hints.ai_family = AF_INET;
 		hints.ai_socktype = SOCK_STREAM;
 
-		std::cout << "buffering..." << std::endl;
 		int stats = getaddrinfo(_IPAddr.c_str(), NULL, &hints, &res);
 		if (stats != 0)
 		{
@@ -44,7 +42,6 @@ void ListenSocket::socketSetup() {
 		sockaddr_in *IPV4 = (sockaddr_in *)res->ai_addr;
 		_sockInfo.sin_addr.s_addr = IPV4->sin_addr.s_addr; //ip address
 
-		std::cout << _sockInfo.sin_addr.s_addr << std::endl;
 		freeaddrinfo(res);
 
 		int reuse = 1;
@@ -61,7 +58,7 @@ void ListenSocket::socketSetup() {
 			throw EventException(errno, EventException::BINDEXCEPTION);
 		}
 		
-		std::cout << "socket bind successful" << std::endl;
+		std::cout << "Socket bind successful" << std::endl;
 
 		int status = listen(this->_lsfd, SOMAXCONN);
 		if (status < 0)
@@ -69,7 +66,7 @@ void ListenSocket::socketSetup() {
 			close(this->_lsfd);
 			throw EventException(errno, EventException::LISTENEXCEPTION);
 		}
-		std::cout << "socket listen successful" << std::endl;
+		std::cout << "Socket listen successful" << std::endl;
 		return;
 	}
 	throw EventException(this->_lsfd, EventException::SOCKETSETUPEXCEPTION);
