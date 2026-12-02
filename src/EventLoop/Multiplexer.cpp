@@ -118,7 +118,17 @@ void Multiplexer::eventLoop() {
 		{
 			throw EventException(nfds, EventException::EPOLLWAITEXCEPTION);
 		}
-		// std::map<int, Client>::iterator iter = //!iterator to loop each client object to check for timeout
+
+		std::map<int, Client>::iterator iter;//!iterator to loop each client object to check for timeout
+		std::time_t now = std::time(NULL);
+		for (iter = clientFdToObject.begin(); iter != clientFdToObject.end(); iter++)
+		{
+			TimeoutAction action = iter->second.checkTimeout(now);
+			if (action == TIMEOUT_408_REPONSE)
+			{
+				
+			}
+		}
 		for (int n = 0; n < nfds; n++)
 		{
 			int ready_fd = events[n].data.fd;
