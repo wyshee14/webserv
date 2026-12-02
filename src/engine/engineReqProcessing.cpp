@@ -1,12 +1,12 @@
 #include "engine.hpp"
 
-std::string Engine::handleIncoming(const std::string& s, ServerConfig& config)
+std::string Engine::handleIncoming(const std::string& s, ServerConfig& config, int count)
 {
 	size_t maximumBodyLength = config.getClientMaxBodySize();
 
     http http;
 
-    if (http.process(s, maximumBodyLength))
+    if (http.process(s, maximumBodyLength, count))
         return buildErrorResponse(400, 1, config);
 
     RequestConfig cf(http.getPath(), config);
