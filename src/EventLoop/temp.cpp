@@ -12,7 +12,7 @@ parserstate temp::getParserState() {
 	return (_state);
 }
 
-parserstate temp::parsing(std::string& recv_buffer, int& requestCount) {
+parserstate temp::parsing(std::string& recv_buffer) {
     // 1. HEADER STAGE: Look for the blank line "\r\n\r\n"
     if (_state == READING_HEADER)
 	{
@@ -36,13 +36,9 @@ parserstate temp::parsing(std::string& recv_buffer, int& requestCount) {
 			std::string raw_content = _header.substr(_header.find("Content-Length: ") + 16, _header.size() - 17);
             _content_length = std::strtoul(raw_content.c_str(), NULL, 10);
             _state = (_content_length > 0) ? READING_BODY : RESPONSE;
-			requestCount += 1; 
         }
 		else
-		{
-			requestCount += 1; 
 			return RESPONSE;// No body (e.g., standard GET)
-		}
 	}
 
     // 2. BODY STAGE: Consume exact _content_length bytes from recv_buffer
@@ -65,7 +61,7 @@ parserstate temp::parsing(std::string& recv_buffer, int& requestCount) {
     return _state;
 }
 
-parserstate temp::engine(std::string& write_buffer, int& requsetCount) {
+parserstate temp::engine(std::string& write_buffer, const int& requsetCount) {
 	std::cout << "*engine* before append: " << write_buffer << std::endl;
 	std::cout << "_header: " << _header << std::endl;
 	std::cout << "_body: " << _body << std::endl;

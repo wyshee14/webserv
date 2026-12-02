@@ -42,7 +42,7 @@ void Multiplexer::addlsToEpoll() {
 	}
 }
 
-int set_nonblocking(int sock_fd) {
+int set_nonblocking(int& sock_fd) {
 	int flag;
 
 	flag = fcntl(sock_fd, F_GETFL, 0);
@@ -113,11 +113,12 @@ void Multiplexer::eventLoop() {
 	while (1)
 	{
 		printMapClientfdsObjects(listSocks, clientToListen, clientFdToObject);
-		int nfds = epoll_wait(epollfd, events, 10, -1);
+		int nfds = epoll_wait(epollfd, events, 10, 1000);
 		if (nfds == -1)
 		{
 			throw EventException(nfds, EventException::EPOLLWAITEXCEPTION);
 		}
+		// std::map<int, Client>::iterator iter = //!iterator to loop each client object to check for timeout
 		for (int n = 0; n < nfds; n++)
 		{
 			int ready_fd = events[n].data.fd;
@@ -134,7 +135,11 @@ void Multiplexer::eventLoop() {
 				}
 				ev.data.fd = connec;
 				ev.events = EPOLLIN;
-				connec = set_nonblocking(connec);
+				if (set_nonblocking(connec) == -1)
+				{
+					close(connec);
+					continue;
+				}
 				this->clientToListen[connec] = ready_fd;
 				this->clientFdToObject[connec] = Client();
 				if (epoll_ctl(epollfd, EPOLL_CTL_ADD, connec, &ev) == -1)
@@ -151,35 +156,30 @@ void Multiplexer::eventLoop() {
 			}
 			else
 			{
-				if (events[n].events == EPOLLIN)
+				if ((events[n].events & EPOLLIN) != 0)
 				{
 					std::cout << "---{processing read operation}---" << std::endl;
 					int session = events[n].data.fd;
-					// sockaddr_in clientinfo;
-					// socklen_t length = sizeof(clientinfo);
-					// if (getsockname(session, reinterpret_cast<sockaddr *>(&clientinfo), &length) == -1)
-					// {
-					// 	std::cout << "getsockname: " << errno << std::endl;
-					// }
-					// std::cout << "port: " << ntohs(clientinfo.sin_port) << "\n" << "ip address: "  << clientinfo.sin_addr.s_addr << std::endl;
 					char buffer[BUFFERSIZE];
+					Client& ClientObj = this->clientFdToObject[session];
 					ssize_t bytes_read = read(session, &buffer, BUFFERSIZE);
 					if (bytes_read > 0)
 					{
-						// std::cout << "i am about to write what is being read" << std::endl;
-						// write(STDOUT_FILENO, buffer, bytes_read);
-
-						Client& clientObj = this->clientFdToObject[session];
-
-						// std::cout << "bfr recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
-						clientObj.getRecvBuffer().append(buffer, bytes_read);
-						// std::cout << "after recvBuffer: " << clientObj.getRecvBuffer() << std::endl;
-						// std::cout << "what is clientObj current state: " << clientObj.getState() << std::endl;
-
-						if (clientObj.getState() == IDLE)
-							clientObj.setState(READING);
-						clientObj.processBytes();
-						if (clientObj.getState() == WRITING)
+						ClientObj.getRecvBuffer().append(buffer, bytes_read);
+						
+						if (ClientObj.getState() == IDLE)
+						{
+							std::time_t now = std::time(NULL);
+							ClientObj.updateActivity(now);
+							ClientObj.setState(READING);
+						}
+						if (ClientObj.getState() == READING && ClientObj.getTemp().getParserState() == READING_HEADER)
+						{
+							std::time_t now = std::time(NULL);
+							ClientObj.updateActivity(now);
+						}
+						ClientObj.processBytes();
+						if (ClientObj.getState() == WRITING)
 						{
 							epoll_event ev;
 							ev.data.fd = session;
@@ -189,18 +189,28 @@ void Multiplexer::eventLoop() {
 					}
 					else if (bytes_read == 0)
 					{
-						close(session);
+						if (!ClientObj.getRecvBuffer().empty())
+							ClientObj.getRecvBuffer().clear();
+						ClientObj.resetBytes();
+						epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 						removeClientfd(session, this->listSocks, this->clientToListen, this->clientFdToObject);
+						close(session);
 						printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
+						continue;
 					}
 					else
 					{
 						std::cerr << "File descriptor " << session << " failed to read: " << strerror(errno) << std::endl;
+						if (!ClientObj.getRecvBuffer().empty())
+								ClientObj.getRecvBuffer().clear();
+						ClientObj.resetBytes();
+						epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 						removeClientfd(session, this->listSocks, this->clientToListen, this->clientFdToObject);
 						close(session);
+						continue;
 					}
 				}
-				if (events[n].events == EPOLLOUT)
+				if ((events[n].events & EPOLLOUT) != 0) 
 				{
 					std::cout << "---[processing write operation]---" << std::endl;
 					int session = events[n].data.fd;
@@ -210,11 +220,16 @@ void Multiplexer::eventLoop() {
 					ClientObj.setAccumBytes(bytes_sent);
 					if (bytes_sent < 0)
 					{
+						if (!ClientObj.getRecvBuffer().empty())
+							ClientObj.getRecvBuffer().clear();
+						ClientObj.resetBytes();
 					    epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 					    removeClientfd(session, this->listSocks, this->clientToListen, clientFdToObject);
 					    close(session);
-					    throw EventException(errno, EventException::CLIENTSOCKETEPOLLCTLADDEXCEPTION);
+					    continue;
 					}
+					std::time_t now = std::time(NULL);
+					ClientObj.updateActivity(now);
 					if (ClientObj.getAccumBytes() < send_buffer.size())
 					{
 						std::cout << "i am in the bytes not equal size" << std::endl;
@@ -224,11 +239,11 @@ void Multiplexer::eventLoop() {
 						ClientObj.setState(IDLE);
 						if (ClientObj.getSendBuffer().find("Connection: close") != std::string::npos)
 						{
-							removeClientfd(session, listSocks, clientToListen, clientFdToObject);
 							if (!ClientObj.getRecvBuffer().empty())
 								ClientObj.getRecvBuffer().clear();
 							ClientObj.resetBytes();
 							epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
+							removeClientfd(session, listSocks, clientToListen, clientFdToObject);
 							close(session);
 							continue;
 						}
@@ -236,6 +251,8 @@ void Multiplexer::eventLoop() {
 						if (!ClientObj.getRecvBuffer().empty())
 						{
 							ClientObj.setState(READING);
+							std::time_t now = std::time(NULL);
+							ClientObj.updateActivity(now);
 							ClientObj.processBytes();
 						}
 						if (ClientObj.getState() != WRITING)

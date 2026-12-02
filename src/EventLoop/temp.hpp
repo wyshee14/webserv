@@ -23,8 +23,8 @@ class temp {
 		temp();
 		void setParserState(parserstate state);
 		parserstate getParserState();
-		parserstate engine(std::string& write_buffer, int& requestCount);
-		parserstate parsing(std::string& read_buffer, int& requestCount);
+		parserstate engine(std::string& write_buffer, const int& requestCount);
+		parserstate parsing(std::string& read_buffer);
 		~temp();
 
 };
