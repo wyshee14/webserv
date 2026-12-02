@@ -18,5 +18,8 @@ std::string Engine::handleIncoming(const std::string& s, ServerConfig& config, i
         return buildErrorResponse(405, c, cf, methodNotAllowedHeaders(cf));
     }
 
+	if (count == KEEPALIVE_REQUEST)
+		return routeRequest(http, 1, cf);
+
     return routeRequest(http, c, cf);
 }
