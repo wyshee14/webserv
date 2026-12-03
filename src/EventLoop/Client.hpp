@@ -2,8 +2,14 @@
 # define CLIENT_HPP
 
 # include <iostream>
+# include <sys/socket.h>
+# include <netinet/in.h>
 # include "temp.hpp"
+# include <sstream>
 # include <ctime>
+# include <vector>
+# include <map>
+#include <algorithm>
 
 # define KEEPALIVE_TIMEOUT 75
 # define CLIENT_HEADER_TIMEOUT 60
@@ -25,6 +31,8 @@ enum TimeoutAction {
 
 class Client {
     private:
+		std::string _Ip;
+		u_int16_t _port;
 		size_t _accumBytes;
 		state _announce;
 		int _requestCount;
@@ -35,6 +43,7 @@ class Client {
 
     public:
         Client();
+		int setIpPort(int session, std::map<int, int> &clientToListen);
 		void processBytes();
 
 		void updateActivity(std::time_t now);

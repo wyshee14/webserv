@@ -1,16 +1,12 @@
 #include "Client.hpp"
 
-Client::Client() : _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
+Client::Client() : _port(0), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
 	std::cout << "Client object created" << std::endl;
 }
 
 void Client::processBytes() {
 	if (_parser.getParserState() == RESPONSE)
 		_parser.setParserState(READING_HEADER);
-	if (_parser.getParserState() == READING_BODY)
-	{
-		std::time_t now = std::time(NULL);
-	}
 		
 	parserstate statement = _parser.parsing(_recvBuffer);
 	std::cout << statement << std::endl;
@@ -22,6 +18,25 @@ void Client::processBytes() {
 		_parser.engine(_sendBuffer, _requestCount);
 	}
 
+}
+
+int Client::setIpPort(int session, std::map<int, int> &clientToListen)
+{
+	int listensock = clientToListen[session];
+	sockaddr_in info;
+	socklen_t length = sizeof(info);
+	if (getsockname(listensock, reinterpret_cast<sockaddr *>(&info), &length) == -1)
+		return (-1);
+	unsigned char *bytes = (unsigned char *)&(info.sin_addr.s_addr);
+	std::stringstream ss;
+
+	ss << (int)bytes[0] << "." << (int)bytes[1] << "." 
+   		<< (int)bytes[2] << "." << (int)bytes[3];
+
+	this->_Ip = ss.str();
+	this->_port = info.sin_port;
+	std::cout << "*setIpPort*" << "\nIP: " << this->_Ip << "\n" << "Port: " << this->_port << std::endl;
+	return (0);
 }
 
 void Client::updateActivity(std::time_t now) {

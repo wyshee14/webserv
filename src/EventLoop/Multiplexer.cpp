@@ -112,8 +112,8 @@ void Multiplexer::eventLoop() {
 	addlsToEpoll();
 	while (1)
 	{
-		printMapClientfdsObjects(listSocks, clientToListen, clientFdToObject);
-		int nfds = epoll_wait(epollfd, events, 10, 1000);
+		// printMapClientfdsObjects(listSocks, clientToListen, clientFdToObject);
+		int nfds = epoll_wait(epollfd, events, 10, -1);
 		if (nfds == -1)
 		{
 			throw EventException(nfds, EventException::EPOLLWAITEXCEPTION);
@@ -126,8 +126,25 @@ void Multiplexer::eventLoop() {
 			TimeoutAction action = iter->second.checkTimeout(now);
 			if (action == TIMEOUT_408_REPONSE)
 			{
-				
+				if (!iter->second.getSendBuffer().empty())
+					iter->second.getSendBuffer().clear();
+				iter->second.getSendBuffer().append("408 error code\r\nConnection: close"); //prepare 408 http error reponse and populate into sendBuffer
+				iter->second.setState(WRITING);
+				epoll_event ev;
+				ev.data.fd = iter->first;
+				ev.events = EPOLLOUT;
+				epoll_ctl(epollfd, EPOLL_CTL_MOD, iter->first, &ev);
 			}
+			else if (action == TIMEOUT_SILENT_CLOSE)
+			{
+				if (!iter->second.getRecvBuffer().empty())
+					iter->second.getRecvBuffer().clear();
+				iter->second.resetBytes();
+				epoll_ctl(epollfd, EPOLL_CTL_DEL, iter->first, NULL);
+				removeClientfd(iter->first, this->listSocks, this->clientToListen, this->clientFdToObject);
+				close(iter->first);
+			}
+			++iter;
 		}
 		for (int n = 0; n < nfds; n++)
 		{
@@ -140,8 +157,8 @@ void Multiplexer::eventLoop() {
 				int connec = accept(ready_fd, reinterpret_cast<sockaddr *>(&clientsock), &length);
 				if (connec == -1)
 				{
-					throw EventException(connec, EventException::ACCEPTEXCEPTION);
-					//should continue with the event loop
+					std::cerr << "accept function error: " << errno << std::endl;
+					continue;
 				}
 				ev.data.fd = connec;
 				ev.events = EPOLLIN;
@@ -152,9 +169,20 @@ void Multiplexer::eventLoop() {
 				}
 				this->clientToListen[connec] = ready_fd;
 				this->clientFdToObject[connec] = Client();
+				Client &ClientObj = this->clientFdToObject[connec];
+				if (ClientObj.setIpPort(connec, this->clientToListen) == -1)
+				{
+					this->clientToListen.erase(connec);
+					this->clientFdToObject.erase(connec);
+					close(connec);
+					continue;
+				}
 				if (epoll_ctl(epollfd, EPOLL_CTL_ADD, connec, &ev) == -1)
 				{
-					throw EventException(errno, EventException::CLIENTSOCKETEPOLLCTLADDEXCEPTION);
+					this->clientToListen.erase(connec);
+					this->clientFdToObject.erase(connec);
+					close(connec);
+					continue;
 				}
 				else
 				{
@@ -183,7 +211,7 @@ void Multiplexer::eventLoop() {
 							ClientObj.updateActivity(now);
 							ClientObj.setState(READING);
 						}
-						if (ClientObj.getState() == READING && ClientObj.getTemp().getParserState() == READING_HEADER)
+						if (ClientObj.getState() == READING && ClientObj.getTemp().getParserState() == READING_BODY)
 						{
 							std::time_t now = std::time(NULL);
 							ClientObj.updateActivity(now);
