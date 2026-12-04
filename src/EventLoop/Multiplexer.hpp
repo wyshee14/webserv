@@ -30,6 +30,7 @@ class Multiplexer {
 		Multiplexer(const std::vector<ListenSocket>& ltsocks);
 		void epollCreation();
 		void addlsToEpoll();
+		void timeoutHandler();
 		void eventLoop();
 		~Multiplexer();
 };

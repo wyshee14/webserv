@@ -33,6 +33,7 @@ class Client {
     private:
 		std::string _Ip;
 		u_int16_t _port;
+		bool _closeConnection;
 		size_t _accumBytes;
 		state _announce;
 		int _requestCount;
@@ -50,6 +51,9 @@ class Client {
 		TimeoutAction checkTimeout(std::time_t now);
 
 		void resetBytes();
+		void setCloseConnection();
+		std::time_t getLastActivity();
+		const bool& shouldCloseConnection() const;
 		void setState(state annc);
 		temp& getTemp();
 		const int& getRequestCount();

@@ -1,6 +1,6 @@
 #include "Client.hpp"
 
-Client::Client() : _port(0), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
+Client::Client() : _port(0), _closeConnection(false), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
 	std::cout << "Client object created" << std::endl;
 }
 
@@ -8,14 +8,19 @@ void Client::processBytes() {
 	if (_parser.getParserState() == RESPONSE)
 		_parser.setParserState(READING_HEADER);
 		
-	parserstate statement = _parser.parsing(_recvBuffer);
-	std::cout << statement << std::endl;
+	parserstate statement = _parser.parsing(_recvBuffer, _port, _Ip);
+	// std::cout << statement << std::endl;
+	if (statement == READING_BODY)
+	{
+		std::time_t now = std::time(NULL);
+		updateActivity(now);
+	}
 	if (statement == RESPONSE)
 	{
-		std::cout << "----------i am inside process bytes and it is in response state-----------" << std::endl;
+		// std::cout << "----------i am inside process bytes and it is in response state-----------" << std::endl;
 		_requestCount += 1;
 		_announce = WRITING;
-		_parser.engine(_sendBuffer, _requestCount);
+		_parser.engine(_sendBuffer, _requestCount, _closeConnection);
 	}
 
 }
@@ -34,8 +39,8 @@ int Client::setIpPort(int session, std::map<int, int> &clientToListen)
    		<< (int)bytes[2] << "." << (int)bytes[3];
 
 	this->_Ip = ss.str();
-	this->_port = info.sin_port;
-	std::cout << "*setIpPort*" << "\nIP: " << this->_Ip << "\n" << "Port: " << this->_port << std::endl;
+	this->_port = ntohs(info.sin_port);
+	// std::cout << "*setIpPort*" << "\nIP: " << this->_Ip << "\n" << "Port: " << this->_port << std::endl;
 	return (0);
 }
 
@@ -66,10 +71,22 @@ TimeoutAction Client::checkTimeout(std::time_t now) {
 	return (NO_TIMEOUT);
 }
 
+void Client::setCloseConnection() {
+	this->_closeConnection = true;
+}
+
+const bool& Client::shouldCloseConnection() const {
+	return (_closeConnection);
+}
+
 void Client::resetBytes() {
 	this->_accumBytes = 0;
 	if (!this->_sendBuffer.empty())
 		this->_sendBuffer.clear();
+}
+
+std::time_t Client::getLastActivity() {
+	return (_lastActivity);
 }
 
 temp& Client::getTemp() {

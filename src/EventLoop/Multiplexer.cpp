@@ -58,7 +58,7 @@ int set_nonblocking(int& sock_fd) {
 		std::cerr << "fcntl set failed" << std::endl;
 		return (-1);
 	}
-	return (sock_fd);
+	return (0);
 }
 
 void printMapClientfdsObjects(std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist)
@@ -107,44 +107,65 @@ void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::ma
 	Clientlist.erase(session);
 }
 
+
+void Multiplexer::timeoutHandler() {
+	std::map<int, Client>::iterator iter;
+	std::time_t now = std::time(NULL);
+	iter = clientFdToObject.begin();
+	while (iter != clientFdToObject.end())
+	{
+		// std::cout << "(" << iter->first << ")Timer: " << now - iter->second.getLastActivity() << "--> " << "Client state: " << iter->second.getState();
+		// if (iter->second.getState() == READING)
+		// 	std::cout << " Parserstate: " << iter->second.getTemp().getParserState() << std::endl;
+		// else
+		// 	std::cout << std::endl;
+		TimeoutAction action = iter->second.checkTimeout(now);
+		if (action == TIMEOUT_408_REPONSE)
+		{
+			if (!iter->second.getRecvBuffer().empty())
+				iter->second.getRecvBuffer().clear();
+			if (!iter->second.getSendBuffer().empty())
+				iter->second.getSendBuffer().clear();
+			iter->second.getSendBuffer().append(
+            	"HTTP/1.1 408 Request Timeout\r\n"
+            	"Content-Length: 0\r\n"
+            	"Connection: close\r\n\r\n"
+        	);
+			iter->second.setCloseConnection();
+			iter->second.setState(WRITING);
+			iter->second.updateActivity(now);
+			epoll_event ev;
+			ev.events = EPOLLOUT;
+			ev.data.fd = iter->first;
+			epoll_ctl(epollfd, EPOLL_CTL_MOD, iter->first, &ev);
+			iter++;
+		}
+		else if (action == TIMEOUT_SILENT_CLOSE)
+		{
+			if (!iter->second.getRecvBuffer().empty())
+				iter->second.getRecvBuffer().clear();
+			iter->second.resetBytes();
+			int fd = iter->first;
+			iter++;
+			epoll_ctl(epollfd, EPOLL_CTL_DEL, fd, NULL);
+			removeClientfd(fd, listSocks, clientToListen, clientFdToObject);
+			close(fd);
+		}
+		else
+			iter++;
+	}
+}
+
 void Multiplexer::eventLoop() {
 	epollCreation();
 	addlsToEpoll();
 	while (1)
 	{
 		// printMapClientfdsObjects(listSocks, clientToListen, clientFdToObject);
-		int nfds = epoll_wait(epollfd, events, 10, -1);
+		int nfds = epoll_wait(epollfd, events, 10, 1000);
 		if (nfds == -1)
 		{
 			throw EventException(nfds, EventException::EPOLLWAITEXCEPTION);
-		}
-
-		std::map<int, Client>::iterator iter;//!iterator to loop each client object to check for timeout
-		std::time_t now = std::time(NULL);
-		for (iter = clientFdToObject.begin(); iter != clientFdToObject.end(); iter++)
-		{
-			TimeoutAction action = iter->second.checkTimeout(now);
-			if (action == TIMEOUT_408_REPONSE)
-			{
-				if (!iter->second.getSendBuffer().empty())
-					iter->second.getSendBuffer().clear();
-				iter->second.getSendBuffer().append("408 error code\r\nConnection: close"); //prepare 408 http error reponse and populate into sendBuffer
-				iter->second.setState(WRITING);
-				epoll_event ev;
-				ev.data.fd = iter->first;
-				ev.events = EPOLLOUT;
-				epoll_ctl(epollfd, EPOLL_CTL_MOD, iter->first, &ev);
-			}
-			else if (action == TIMEOUT_SILENT_CLOSE)
-			{
-				if (!iter->second.getRecvBuffer().empty())
-					iter->second.getRecvBuffer().clear();
-				iter->second.resetBytes();
-				epoll_ctl(epollfd, EPOLL_CTL_DEL, iter->first, NULL);
-				removeClientfd(iter->first, this->listSocks, this->clientToListen, this->clientFdToObject);
-				close(iter->first);
-			}
-			++iter;
 		}
 		for (int n = 0; n < nfds; n++)
 		{
@@ -211,11 +232,6 @@ void Multiplexer::eventLoop() {
 							ClientObj.updateActivity(now);
 							ClientObj.setState(READING);
 						}
-						if (ClientObj.getState() == READING && ClientObj.getTemp().getParserState() == READING_BODY)
-						{
-							std::time_t now = std::time(NULL);
-							ClientObj.updateActivity(now);
-						}
 						ClientObj.processBytes();
 						if (ClientObj.getState() == WRITING)
 						{
@@ -269,13 +285,11 @@ void Multiplexer::eventLoop() {
 					std::time_t now = std::time(NULL);
 					ClientObj.updateActivity(now);
 					if (ClientObj.getAccumBytes() < send_buffer.size())
-					{
-						std::cout << "i am in the bytes not equal size" << std::endl;
-					}
+						continue;
 					else if (ClientObj.getAccumBytes() == send_buffer.size())
 					{
 						ClientObj.setState(IDLE);
-						if (ClientObj.getSendBuffer().find("Connection: close") != std::string::npos)
+						if (ClientObj.shouldCloseConnection() == true)
 						{
 							if (!ClientObj.getRecvBuffer().empty())
 								ClientObj.getRecvBuffer().clear();
@@ -304,6 +318,7 @@ void Multiplexer::eventLoop() {
 				}
 			}
 		}
+		timeoutHandler();
 	}
 }
 

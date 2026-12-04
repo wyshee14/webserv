@@ -12,15 +12,17 @@ parserstate temp::getParserState() {
 	return (_state);
 }
 
-parserstate temp::parsing(std::string& recv_buffer) {
+parserstate temp::parsing(std::string& recv_buffer, u_int16_t& port, std::string &Ip) {
     // 1. HEADER STAGE: Look for the blank line "\r\n\r\n"
-    if (_state == READING_HEADER)
+    (void)port;
+	(void)Ip;
+	if (_state == READING_HEADER)
 	{
-		std::cout << "recv_buffer: " << recv_buffer << std::endl;
+		// std::cout << "recv_buffer: " << recv_buffer << std::endl;
         size_t header_end = recv_buffer.find("\r\n\r\n");
         if (header_end == std::string::npos) 
 		{
-			std::cout << "i got return npos" << std::endl;
+			// std::cout << "i got return npos" << std::endl;
             return READING_HEADER; // Incomplete header, wait for more recv() bytes
     	}
 
@@ -44,8 +46,8 @@ parserstate temp::parsing(std::string& recv_buffer) {
     // 2. BODY STAGE: Consume exact _content_length bytes from recv_buffer
     if (_state == READING_BODY) //!content length has a number but not content
 	{
-		std::cout << "_content_length: " << _content_length << std::endl;
-		std::cout << recv_buffer.size() << std::endl;
+		// std::cout << "_content_length: " << _content_length << std::endl;
+		// std::cout << recv_buffer.size() << std::endl;
         if (recv_buffer.size() < _content_length)
 		{
             return READING_BODY; // Incomplete body, wait for more recv() bytes
@@ -54,25 +56,28 @@ parserstate temp::parsing(std::string& recv_buffer) {
         // Copy exact 27 bytes into _body and erase them from recv_buffer
         _body = recv_buffer.substr(0, _content_length);
         recv_buffer.erase(0, _content_length);
-        _state = READING_HEADER;
+        _state = RESPONSE;
 		return RESPONSE;
     }
 
     return _state;
 }
 
-parserstate temp::engine(std::string& write_buffer, const int& requsetCount) {
-	std::cout << "*engine* before append: " << write_buffer << std::endl;
-	std::cout << "_header: " << _header << std::endl;
-	std::cout << "_body: " << _body << std::endl;
+parserstate temp::engine(std::string& write_buffer, const int& requsetCount, bool& connectionClose) {
+	// std::cout << "*engine* before append: " << write_buffer << std::endl;
+	// std::cout << "_header: " << _header << std::endl;
+	// std::cout << "_body: " << _body << std::endl;
 	write_buffer.append("-----RESPONSE SUCCESSFUL----\n");
 	write_buffer.append(_header);
 	if (requsetCount == KEEPALIVE_REQUEST)
+	{
 		write_buffer.append("\nConnection: close\r\n");
+		connectionClose = true;
+	}
 	if (_body.size() > 0)
 		write_buffer.append(_body);
 	write_buffer.append("\n");
-	std::cout << "engine: " << write_buffer << std::endl;
+	// std::cout << "engine: " << write_buffer << std::endl;
 	_header.clear();
 	_body.clear();
 	return _state;
