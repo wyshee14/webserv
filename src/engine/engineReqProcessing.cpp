@@ -4,7 +4,12 @@ std::string Engine::handleIncoming(const std::string& s, ServerConfig& config, i
 {
 	size_t maximumBodyLength = config.getClientMaxBodySize();
 
+	size_t pos = s.find("\r\n\r\n");
+
     http http;
+
+	if (s.size() - pos + 4 > maximumBodyLength)
+        return buildErrorResponse(413, 1, config);
 
     if (http.process(s, maximumBodyLength, count))
         return buildErrorResponse(400, 1, config);
