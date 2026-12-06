@@ -47,9 +47,9 @@ std::string Engine::buildStandardResponse(int status, const std::string& resp, i
     return buildResponse(str.str(), resp, c,std::vector<std::string>());
 }
 
-std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& config)
+std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& req)
 {
-    return buildErrorResponse(status,c,config,std::vector<std::string>());
+    return buildErrorResponse(status,c,req,std::vector<std::string>());
 }
 
 std::string Engine::buildRedirectResponse(int status, const std::string& redirectTarget, int c)
@@ -67,18 +67,18 @@ std::string Engine::buildRedirectResponse(int status, const std::string& redirec
     return buildResponse(str.str(),"",c,headers);
 }
 
-std::string Engine::buildErrorResponse(int status,int c,const ServerConfig& config)
+std::string Engine::buildErrorResponse(int status,int c,const ServerConfig& serv)
 {
     const std::string phrase = phraseForStatusEngine(status);
 
-    const std::map<int, std::string>& errorPages = config.getErrorPage();
+    const std::map<int, std::string>& errorPages = serv.getErrorPage();
 
     std::map<int, std::string>::const_iterator errorPage = errorPages.find(status);
 
     if (errorPage != errorPages.end())
     {
         std::string path =
-            config.getRoot() + errorPage->second;
+            serv.getRoot() + errorPage->second;
 
         fileHandler handler;
 
@@ -120,17 +120,17 @@ std::string Engine::buildResponse(const std::string& status, const std::string& 
     return str.str();
 }
 
-std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& config,const std::vector<std::string>& s)
+std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& req,const std::vector<std::string>& s)
 {
     const std::string phrase = phraseForStatusEngine(status);
 
-	const std::map<int, std::string>& errorPages = config.getErrorPage();
+	const std::map<int, std::string>& errorPages = req.getErrorPage();
 
 	std::map<int, std::string>::const_iterator errorPage = errorPages.find(status);
 
 	if (errorPage != errorPages.end())
 	{
-		std::string path = config.getRoot() + errorPage->second;
+		std::string path = req.getRoot() + errorPage->second;
 
 		fileHandler handler;
 

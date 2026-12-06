@@ -22,11 +22,11 @@ class Engine
 		std::string processPost(http& input, int c, const RequestConfig& route);
 		std::string processDelete(http& input, int c, const RequestConfig& route);
 		std::string buildStandardResponse(int status, const std::string& responseBody, int c);
-		std::string buildErrorResponse(int status, int c, const RequestConfig& config);
+		std::string buildErrorResponse(int status, int c, const RequestConfig& req);
 		std::string buildRedirectResponse(int status, const std::string& redirectTarget, int c);
-		std::string buildErrorResponse(int status,int c,const ServerConfig& config);
+		std::string buildErrorResponse(int status,int c,const ServerConfig& serv);
 		std::string buildResponse(const std::string& status, const std::string& resp, int c, const std::vector<std::string>& s);
-		std::string buildErrorResponse(int status, int c, const RequestConfig& config, const std::vector<std::string>& s);
+		std::string buildErrorResponse(int status, int c, const RequestConfig& req, const std::vector<std::string>& s);
 };
 
 #endif
