@@ -39,12 +39,12 @@ std::string phraseForStatusEngine(int status)
         return "Internal Server Error";
 }
 
-std::string Engine::buildStandardResponse(int status, const std::string& resp, int c)
+std::string Engine::buildStandardResponse(int status, const std::string& res, int c)
 {
     std::stringstream str;
     str << status << " " << phraseForStatusEngine(status);
 
-    return buildResponse(str.str(), resp, c,std::vector<std::string>());
+    return buildResponse(str.str(), res, c,std::vector<std::string>());
 }
 
 std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& req)
@@ -99,12 +99,12 @@ std::string Engine::buildErrorResponse(int status,int c,const ServerConfig& serv
     return buildResponse(str.str(), phrase, c, std::vector<std::string>());
 }
 
-std::string Engine::buildResponse(const std::string& status, const std::string& resp, int c, const std::vector<std::string>& s)
+std::string Engine::buildResponse(const std::string& status, const std::string& res, int c, const std::vector<std::string>& s)
 {
     std::stringstream str;
 
     str << "HTTP/1.1 " << status << "\r\n";
-    str << "Content-Length: " << resp.size() << "\r\n";
+    str << "Content-Length: " << res.size() << "\r\n";
 
     for (size_t i = 0; i < s.size(); ++i)
         str << s[i] << "\r\n";
@@ -115,7 +115,7 @@ std::string Engine::buildResponse(const std::string& status, const std::string& 
         str << "Connection: keep-alive\r\n";
 
     str << "\r\n";
-    str << resp;
+    str << res;
 
     return str.str();
 }
