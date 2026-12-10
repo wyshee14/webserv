@@ -12,6 +12,8 @@ int main(int ac, char **av)
     try
     {
         Webserv server(path);
+		if (server.Masterprocessor() == 1)
+			return 1;
     }
     catch(const std::exception& e)
     {
