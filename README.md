@@ -33,3 +33,4 @@ eg: http://localhost:8000
 ## Resources
 1. [NGINX Documentation](https://nginx.org/en/docs/beginners_guide.html)
 2. [Practical Nginx: A Beginner’s Step-by-Step Project Guide](https://mohammadtaheri.medium.com/practical-nginx-a-beginners-step-by-step-project-guide-6f4c7540c06f)
+3. [CGI Environment Variables](https://www.cgi101.com/book/ch3/text.html)

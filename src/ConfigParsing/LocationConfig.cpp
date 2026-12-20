@@ -21,7 +21,8 @@ LocationConfig::LocationConfig(const LocationConfig &copy)
       _errorPage(copy._errorPage), _autoindex(copy._autoindex),
       _clientMaxBodySize(copy._clientMaxBodySize),
 	  _allowedMethods(copy._allowedMethods),
-	  _redirectTarget(copy._redirectTarget), _redirectCode(copy._redirectCode)
+	  _redirectTarget(copy._redirectTarget), _redirectCode(copy._redirectCode), 
+      _cgiInterpreter(copy._cgiInterpreter), _cgiExtension(copy._cgiExtension)
 {
 }
 
@@ -139,6 +140,25 @@ void LocationConfig::setRoot(const std::string &value)
     _root = value;
 }
 
+const std::string &LocationConfig::getCgiInterpreter() const
+{
+    return _cgiInterpreter;
+}
+
+void LocationConfig::setCgiInterpreter(const std::string &value)
+{
+    _cgiInterpreter = value;
+}
+
+const std::string &LocationConfig::getCgiExt() const
+{
+    return _cgiExtension;
+}
+
+void LocationConfig::setCgiExt(const std::string &value)
+{
+    _cgiExtension = value;
+}
 
 void LocationConfig::addDirectives(const Directive &directive)
 {
@@ -175,6 +195,14 @@ void LocationConfig::addDirectives(const Directive &directive)
 		setAllowedMethods(directive.values);
 		_hasAllowedMethods = true;
 	}
+    else if (directive.key == "cgi_interpreter")
+    {
+        setCgiInterpreter(directive.values[0]);
+    }
+    else if (directive.key == "cgi_ext")
+    {
+        setCgiExt(directive.values[0]);
+    }
     else
         throw ConfigException(ConfigException::DUPLICATE_DIRECTIVE, directive.key);
 }

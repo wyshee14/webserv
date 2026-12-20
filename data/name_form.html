@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Save a name</title>
+</head>
+<body>
+    <form action="/cgi-bin/save_name.py" method="post"
+          enctype="application/x-www-form-urlencoded">
+        <label for="first_name">First name</label>
+        <input id="first_name" name="first_name" type="text" maxlength="100" required>
+
+        <label for="last_name">Last name</label>
+        <input id="last_name" name="last_name" type="text" maxlength="100" required>
+
+        <button type="submit">Save name</button>
+    </form>
+</body>
+</html>

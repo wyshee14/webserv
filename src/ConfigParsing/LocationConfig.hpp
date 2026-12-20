@@ -17,6 +17,8 @@ class LocationConfig {
         std::vector<std::string> _allowedMethods;
         std::string _redirectTarget;
         int _redirectCode;
+        std::string _cgiInterpreter;
+        std::string _cgiExtension;
         bool _hasRoot;
         bool _hasAutoindex;
         bool _hasClientMaxBodySize;
@@ -39,6 +41,8 @@ class LocationConfig {
         const int &getRedirectCode() const;
         const std::string &getRedirectTarget() const;
         const std::vector<std::string> &getAllowedMethods() const;
+        const std::string &getCgiInterpreter() const;
+        const std::string &getCgiExt() const;
         
         // setter
         void setRoot(const std::string &value);
@@ -49,6 +53,8 @@ class LocationConfig {
         void setRedirection(const std::vector<std::string> &values);
         void setAllowedMethods(const std::vector<std::string> &values);
         void setPath(const std::string &path);
+        void setCgiInterpreter(const std::string &values);
+        void setCgiExt(const std::string &values);
 
         void addDirectives(const Directive &directive);
 };

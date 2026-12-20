@@ -94,6 +94,10 @@ LocationConfig ConfigParser::parseLocationBlock()
     }
     if (!expectSymbol(RBRACES))
         throw ConfigException(ConfigException::UNEXPECTED_TOKEN, _current->value);
+    bool hasInterpreter = !location.getCgiInterpreter().empty();
+    bool hasExtension = !location.getCgiExt().empty();
+    if (hasInterpreter != hasExtension)
+         throw ConfigException(ConfigException::INVALID_DIRECTIVE_VALUES, "cgi_interpreter and cgi_ext must be configured together");
     return location;
 }
 
@@ -173,6 +177,14 @@ static void printLocationConfig(const LocationConfig &location)
         std::cout << "        redirect: "
                   << location.getRedirectCode() << " "
                   << location.getRedirectTarget()
+                  << std::endl;
+    }
+
+    if (!location.getCgiInterpreter().empty())
+    {
+        std::cout << "        CGI: "
+                  << location.getCgiInterpreter() << " "
+                  << location.getCgiExt()
                   << std::endl;
     }
 
