@@ -1,13 +1,13 @@
 
-#ifndef HTTP_HPP
-# define HTTP_HPP
+#ifndef HANDLING_HPP
+# define HANDLING_HPP
 
 # include <string>
 # include <map>
 # include <cstddef>
 #include "stringUtils.hpp"
 
-class http
+class handling
 {
 	private:
 		std::string method;
@@ -20,7 +20,7 @@ class http
 		int hasContentLength;
 
 	public:
-		http();
+		handling();
 		int process(const std::string& data, size_t maximumBodySize);
 		const std::string& getMethod();
 		const std::string& getPath();
@@ -40,9 +40,9 @@ class http
 int scanChunkedTransferCodingValue(const std::string& value);
 int scanChunkedHeaderFields(const std::string& headerCollection);
 int getChunkLengthLine(const std::string& lengthLine,size_t& chunkLength);
-int measureChunkedPayloadExtent(const std::string& incoming,size_t payloadBeginning,size_t& completePayloadExtent);
+int measureChunkedPayloadExtent(const std::string& s,size_t payloadBeginning,size_t& completePayloadExtent);
 int getChunkedPayloadForHttpRequest(const std::string& amount,size_t maximumPayloadLength,std::string& payload,int* oversizedPayload);
 int inspectDecimalPayloadLength(const std::string& headerCollection,size_t& declaredPayloadLength,int& payloadLengthPresent,int* malformedPayloadLength);
-int extractCompleteHttp(std::string& incoming,std::string& extractedCollection,int* malformedPayloadLength);
+int extractCompleteHttp(std::string& s,std::string& extractedCollection,int* malformedPayloadLength);
 
 #endif

@@ -1,26 +1,26 @@
-#include "http.hpp"
+#include "handling.hpp"
 
-const std::string& http::getMethod()
+const std::string& handling::getMethod()
 {
     return method;
 }
 
-const std::string& http::getPath()
+const std::string& handling::getPath()
 {
     return path;
 }
 
-const std::string& http::getArg()
+const std::string& handling::getArg()
 {
     return arg;
 }
 
-const std::string& http::getVersion()
+const std::string& handling::getVersion()
 {
     return version;
 }
 
-std::string http::getHeader(const std::string& name)
+std::string handling::getHeader(const std::string& name)
 {
     std::map<std::string, std::string>::const_iterator it =
         header.find(toLowerAsciiEngine(name));
@@ -31,17 +31,17 @@ std::string http::getHeader(const std::string& name)
     return it->second;
 }
 
-const std::map<std::string, std::string>& http::getHeaders()
+const std::map<std::string, std::string>& handling::getHeaders()
 {
     return header;
 }
 
-const std::string& http::getBody()
+const std::string& handling::getBody()
 {
     return body;
 }
 
-http::http()
+handling::handling()
 {
     method = "";
     path = "";
@@ -52,7 +52,7 @@ http::http()
     hasContentLength = 0;
 }
 
-int http::mustCloseByHttpRules()
+int handling::mustCloseByhandlingRules()
 {
     std::map<std::string, std::string>::const_iterator it =
       header.find("connection");

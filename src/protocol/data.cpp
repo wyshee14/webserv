@@ -1,5 +1,5 @@
 
-#include "http.hpp"
+#include "handler.hpp"
 
 int scanChunkedTransferCodingValue(const std::string& value)
 {
@@ -45,9 +45,9 @@ int scanChunkedHeaderFields(const std::string& headerCollection)
     return 0;
 }
 
-int getChunkLengthLine(const std::string& lengthline,size_t& chunkLength)
+int getChunkLengthLine(const std::string& length,size_t& chunkLength)
 {
-    std::string token = lengthline;
+    std::string token = length;
 
     size_t pos = token.find(';');
 
@@ -61,48 +61,48 @@ int getChunkLengthLine(const std::string& lengthline,size_t& chunkLength)
 
     errno = 0;
 
-    char* conversionEnd = NULL;
+    char* n = NULL;
 
-    unsigned long convertedLength = std::strtoul(token.c_str(), &conversionEnd, 16);
+    unsigned long len = std::strtoul(token.c_str(), &n, 16);
 
-    if (conversionEnd == token.c_str() || *conversionEnd != '\0' || errno == ERANGE)
+    if (n == token.c_str() || *n != '\0' || errno == ERANGE)
     {
         return 0;
     }
 
-    chunkLength = static_cast<size_t>(convertedLength);
+    chunkLength = static_cast<size_t>(len);
 
     return 1;
 }
 
- int measureChunkedPayloadExtent(const std::string& incoming,size_t payloadBeginning,size_t& completePayloadExtent)
+ int measureChunkedPayloadExtent(const std::string& s,size_t payloadBeginning,size_t& completePayloadExtent)
 {
     size_t p = payloadBeginning;
 
     while (1)
     {
-        size_t pos = incoming.find("\r\n", p);
+        size_t pos = s.find("\r\n", p);
 
         if (pos == std::string::npos)
             return 0;
 
         size_t upcomingChunkLength = 0;
 
-        if (!getChunkLengthLine(incoming.substr(p,pos - p), upcomingChunkLength))
+        if (!getChunkLengthLine(s.substr(p,pos - p), upcomingChunkLength))
         {
             return 0;
         }
 
         p = pos + 2;
 
-        if (incoming.size() < p + upcomingChunkLength + 2)
+        if (s.size() < p + upcomingChunkLength + 2)
         {
             return 0;
         }
 
         p += upcomingChunkLength;
 
-        if (incoming.substr(p,2) != "\r\n")
+        if (s.substr(p,2) != "\r\n")
         {
             return 0;
         }
@@ -180,7 +180,7 @@ int getChunkedPayloadForHttpRequest(const std::string& amount,size_t maximumPayl
 
  int inspectDecimalPayloadLength(const std::string& headerCollection,size_t& declaredPayloadLength,int& payloadLengthPresent,int* malformedPayloadLength)
 {
-    std::istringstream str(headerCollection);
+    std::stringstream str(headerCollection);
     std::string line;
 
     while (std::getline(str, line))
@@ -241,32 +241,32 @@ int getChunkedPayloadForHttpRequest(const std::string& amount,size_t maximumPayl
     return 1;
 }
 
-int extractCompleteHttp(std::string& incoming,std::string& extractedCollection,int* malformedPayloadLength)
+int extractCompleteHttp(std::string& s,std::string& extractedCollection,int* malformedPayloadLength)
 {
     if (malformedPayloadLength != NULL)
         *malformedPayloadLength = 0;
 
-    size_t headerPosition = incoming.find("\r\n\r\n");
+    size_t headerPosition = s.find("\r\n\r\n");
 
     if (headerPosition == std::string::npos)
         return 0;
 
     size_t payloadBeginning = headerPosition + 4;
 
-    std::string headerCollection = incoming.substr(0, headerPosition);
+    std::string headerCollection = s.substr(0, headerPosition);
 
     if (scanChunkedHeaderFields(headerCollection))
     {
         size_t completeCollectionExtent = 0;
 
-        if (!measureChunkedPayloadExtent(incoming,payloadBeginning,completeCollectionExtent))
+        if (!measureChunkedPayloadExtent(s,payloadBeginning,completeCollectionExtent))
         {
             return 0;
         }
 
-        extractedCollection = incoming.substr(0, completeCollectionExtent);
+        extractedCollection = s.substr(0, completeCollectionExtent);
 
-        incoming.erase(0, completeCollectionExtent);
+        s.erase(0, completeCollectionExtent);
 
         return 1;
     }
@@ -284,12 +284,12 @@ int extractCompleteHttp(std::string& incoming,std::string& extractedCollection,i
     if (payloadLengthPresent == 1)
         completeCollectionExtent += declaredPayloadLength;
 
-    if (incoming.size() < completeCollectionExtent)
+    if (s.size() < completeCollectionExtent)
         return 0;
 
-    extractedCollection = incoming.substr(0, completeCollectionExtent);
+    extractedCollection = s.substr(0, completeCollectionExtent);
 
-    incoming.erase(0, completeCollectionExtent);
+    s.erase(0, completeCollectionExtent);
 
     return 1;
 }

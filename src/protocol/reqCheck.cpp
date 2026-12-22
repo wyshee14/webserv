@@ -1,4 +1,4 @@
-#include "http.hpp"
+#include "handler.hpp"
 #include "stringUtils.hpp"
 
 #include <sstream>
@@ -17,7 +17,7 @@ int containsChunked(const std::map<std::string, std::string>& headerFields)
     return scanChunkedTransferCodingValue(header->second);
 }
 
-int http::getRequest(const std::string& line)
+int handling::getRequest(const std::string& line)
 {
     std::stringstream st(line);
 
@@ -37,7 +37,7 @@ int http::getRequest(const std::string& line)
     if (path.empty() || path[0] != '/')
         return 1;
 
-    if (version != "HTTP/1.1")
+    if (version != "handling/1.1")
 	{
         return 1;
 	}
@@ -45,7 +45,7 @@ int http::getRequest(const std::string& line)
 	return 0;
 }
 
-int http::getHeaderFields(const std::string& headerSection)
+int handling::getHeaderFields(const std::string& headerSection)
 {
     std::stringstream st(headerSection);
     std::string currentLine;
@@ -85,7 +85,7 @@ int http::getHeaderFields(const std::string& headerSection)
     return 0;
 }
 
-int http::verifyHeader(size_t maximumBodySize)
+int handling::verifyHeader(size_t maximumBodySize)
 {
     std::map<std::string, std::string>::const_iterator hostEntry =
         header.find("host");
@@ -121,9 +121,7 @@ int http::verifyHeader(size_t maximumBodySize)
         unsigned long length =
           std::strtoul(lengthText.c_str(), &convert, 10);
 
-        if (convert == lengthText.c_str()
-            || *convert != '\0'
-            || errno == ERANGE)
+        if (convert == lengthText.c_str() || *convert != '\0' || errno == ERANGE)
         {
             return 1;
         }
@@ -138,7 +136,7 @@ int http::verifyHeader(size_t maximumBodySize)
     return 0;
 }
 
-void http::init()
+void handling::init()
 {
     method.clear();
     path.clear();
@@ -150,7 +148,7 @@ void http::init()
     hasContentLength = 0;
 }
 
-int http::extractPayload(const std::string& data, size_t pos,size_t maximumBodySize)
+int handling::extractPayload(const std::string& data, size_t pos,size_t maximumBodySize)
 {
     size_t payloadStart = pos + 4;
 
@@ -161,7 +159,7 @@ int http::extractPayload(const std::string& data, size_t pos,size_t maximumBodyS
     {
         int oversizedPayload = 0;
 
-        if (!getChunkedPayloadForHttpRequest(data.substr(payloadStart),maximumBodySize,body,&oversizedPayload))
+        if (!getChunkedPayloadForhandlingRequest(data.substr(payloadStart),maximumBodySize,body,&oversizedPayload))
         {
             return 1;
         }
@@ -183,7 +181,7 @@ int http::extractPayload(const std::string& data, size_t pos,size_t maximumBodyS
     return 0;
 }
 
-int http::process(const std::string& data, size_t maximumBodySize)
+int handling::process(const std::string& data, size_t maximumBodySize)
 {
     init();
 
