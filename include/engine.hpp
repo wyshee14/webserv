@@ -7,8 +7,8 @@
 # include <sstream>
 # include <sys/types.h>
 # include <cstddef>
-# include "fileHandler.hpp"
-# include "http.hpp"
+# include "util.hpp"
+# include "handler.hpp"
 
 class Engine
 {
@@ -17,10 +17,10 @@ class Engine
 		int isMethodAllowed(const std::string& method, const RequestConfig& route);
 		std::vector<std::string> methodNotAllowedHeaders(const RequestConfig& route);
 		std::string handleIncoming(const std::string& s, int count, ServerConfig& serv);
-		std::string routeRequest(http& input, int c, const RequestConfig& route);
-		std::string processGet(http& input, int c, const RequestConfig& route);
-		std::string processPost(http& input, int c, const RequestConfig& route);
-		std::string processDelete(http& input, int c, const RequestConfig& route);
+		std::string resolveRequest(handling& input, int c, const RequestConfig& route);
+		std::string processGet(handling& input, int c, const RequestConfig& route);
+		std::string processPost(handling& input, int c, const RequestConfig& route);
+		std::string processDelete(handling& input, int c, const RequestConfig& route);
 		std::string buildStandardResponse(int status, const std::string& res, int c);
 		std::string buildErrorResponse(int status, int c, const RequestConfig& req);
 		std::string buildRedirectResponse(int status, const std::string& redirectTarget, int c);

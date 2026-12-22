@@ -65,6 +65,35 @@ std::vector<std::string> Engine::methodNotAllowedHeaders(const RequestConfig& ro
     return headers;
 }
 
+std::string Engine::handleIncoming(const std::string& s, int count, ServerConfig& serv)
+{
+	size_t maximumBodyLength = serv.getClientMaxBodySize();
+
+	size_t pos = s.find("\r\n\r\n");
+
+    handling h;
+
+	if (s.size() - pos + 4 > maximumBodyLength)
+        return buildErrorResponse(413, 1, serv);
+
+    if (h.process(s, maximumBodyLength, count))
+        return buildErrorResponse(400, 1, serv);
+
+    RequestConfig req(h.getPath(), serv);
+
+    int c = h.mustCloseByHttpRules();
+
+    if (!isMethodAllowed(h.getMethod(), req))
+    {
+        return buildErrorResponse(405, c, req, methodNotAllowedHeaders(req));
+    }
+
+	if (count == KEEPALIVE_REQUEST)
+		return resolveRequest(h, 1, req);
+
+    return resolveRequest(h, c, req);
+}
+
 int ensureDirectoryExistsEngine(const std::string& dir)
 {
     if (dir.empty())
