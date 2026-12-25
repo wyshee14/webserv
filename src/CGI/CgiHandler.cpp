@@ -529,7 +529,7 @@ static bool isHeaderName(const std::string &str)
 	std::string symbol = "!#$%&'*+-.^_`|~";
 	for(size_t i = 0; i < str.size(); i++)
 	{
-		if (!std::isalnum(str[i]) && symbol.find(str[i]) == std::string::npos)
+		if (!std::isalnum(static_cast<unsigned char>(str[i])) && symbol.find(str[i]) == std::string::npos)
 			return false;
 	}
 	return true;
@@ -546,7 +546,7 @@ static std::string toLower(std::string str)
 
 static int parseStatus(const std::string &s)
 {
-	if (s.size() != 3)
+	if (s.size() < 3)
 		return -1;
 	for ( size_t i = 0; i < s.size(); i++)
 	{
@@ -568,6 +568,8 @@ bool CgiHandler::validateCgiResponse(CgiResponse &out)
 	out.body.clear();
 
 	// 1. if the script failed itself (non-zero exit, killed by signal, exec failed)
+	if (_timedOut)
+		return SetCgiError(out, 504);
 	if (_exitStatus != 0 || _readError)
 		return SetCgiError(out, 500);
 	
@@ -608,7 +610,7 @@ bool CgiHandler::validateCgiResponse(CgiResponse &out)
 			return SetCgiError(out, 502);
 		std::string name = trim(line.substr(0,colon));
 		std::string value = trim(line.substr(colon + 1));
-		if (isHeaderName(name))
+		if (!isHeaderName(name))
 			return SetCgiError(out, 502);
 		std::string lname = toLower(name);
 		if (lname == "status")

@@ -28,10 +28,14 @@ int main (int argc, char **argv)
 		std::cout << "Not cgi request, proceed to http" << std::endl;
 		return 1;
 	}
-	// 2. check the script is regualt=r file
-	if (checkScript(scriptPath)!= 0)
+	// 2. check the script is regular , if error, http returns it
+	int code = checkScript(scriptPath);
+	if (code != 0)
 	{
 		std::cout << "Script cannot be read" << std::endl;
+		CgiResponse res;
+		res.status = code;
+		std::cout << "status:" << res.status << std::endl;
 		return 1;
 	}
 	
@@ -45,7 +49,8 @@ int main (int argc, char **argv)
 	req.remoteAddress = "127.0.0.1";
 	req.queryString = "name=Bob";
 	req.contentType = "application/x-www-form-urlencoded";
-	req.body = "name=Bob&message=hello+world";
+	// req.body = "name=Bob&message=hello+world";
+	req.body = std::string(100000, '0');
 	req.serverAddress = "127.0.0.1";
 	req.serverPort = 8080;
 	req.headers["user-Agent"] = "test";
@@ -72,6 +77,9 @@ int main (int argc, char **argv)
 	}
 	std::cout << "---CGI RESPONSE---" << std::endl;
 	std::cout << "status:" << res.status << std::endl;
+	std::cout << "headers:" << std::endl;
+	for (std::map<std::string, std::string>::const_iterator it = res.headers.begin(); it != res.headers.end(); ++it)
+		std::cout << it->first << " = " << it->second << std::endl;
 
 	return 0;
 }

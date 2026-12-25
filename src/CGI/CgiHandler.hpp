@@ -8,7 +8,8 @@
 # include <iostream>
 # include <stdint.h> 
 
-# define CGI_TIMEOUT 60
+# ifdef CGI_TIMEOUT
+#endif
 
 // get from http 
 struct CgiRequest {
