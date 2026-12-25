@@ -77,6 +77,9 @@ std::vector<std::string> CgiHandler::buildEnv()
 	env.push_back("SERVER_PROTOCOL=HTTP/1.1");
 	env.push_back("REQUEST_METHOD=" + _request.method);
 	env.push_back("SCRIPT_FILENAME=" + _request.scriptPath);
+	env.push_back("PATH_INFO=" + _request.pathInfo);		//TODO: add into http request class
+	env.push_back("SERVER_NAME=" + _request.serverName);
+	env.push_back("REMOTE_ADDR=" + _request.remoteAddress);
 	env.push_back("SCRIPT_NAME=" + _request.scriptName);
 	env.push_back("QUERY_STRING=" + _request.queryString);
 	env.push_back("SERVER_PORT=" + ssPort.str());
@@ -149,7 +152,7 @@ void CgiHandler::forkProcess(bool nonBlocking)
 
 	if (nonBlocking)
 	{
-		try
+		try		//add throw
 		{
 			setNonBlocking(_inFd);
 			setNonBlocking(_outFd);
@@ -159,6 +162,7 @@ void CgiHandler::forkProcess(bool nonBlocking)
 			killChild();
 			closeIn();
 			closeOut();
+			throw ;
 		}
 	}
 
@@ -509,7 +513,55 @@ static bool SetCgiError(CgiResponse &out, int status)
 	return false;
 }
 
-int CgiHandler::interpret(CgiResponse &out)
+static std::string trim(const std::string &str)
+{
+	size_t b = str.find_first_not_of(" \t");
+	if (b == std::string::npos)
+		return "";
+	size_t e = str.find_last_not_of(" \t\r");
+	return str.substr(b, e - b + 1);
+}
+
+static bool isHeaderName(const std::string &str)
+{
+	if(str.empty())
+		return false;
+	std::string symbol = "!#$%&'*+-.^_`|~";
+	for(size_t i = 0; i < str.size(); i++)
+	{
+		if (!std::isalnum(str[i]) && symbol.find(str[i]) == std::string::npos)
+			return false;
+	}
+	return true;
+}
+
+static std::string toLower(std::string str)
+{
+	for(size_t i = 0; i < str.size(); i++)
+	{
+		str[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
+	}
+	return str;
+}
+
+static int parseStatus(const std::string &s)
+{
+	if (s.size() != 3)
+		return -1;
+	for ( size_t i = 0; i < s.size(); i++)
+	{
+		if (!std::isdigit(static_cast<unsigned char>(s[i])))
+			return -1;
+	}
+	int code = atoi(s.c_str());
+	if (code < 100 || code > 599)
+		return -1;
+	return code;
+}
+
+// true > result is a valid response(any status that return from the script)
+// false > status is 500(script failed), 502 (bad output), 504(timeout)
+bool CgiHandler::validateCgiResponse(CgiResponse &out)
 {
 	out.status = 200;
 	out.headers.clear();
@@ -520,25 +572,77 @@ int CgiHandler::interpret(CgiResponse &out)
 		return SetCgiError(out, 500);
 	
 	// 2. find the blank line ends the headers 
-	// to be clarify _output contains headers?
-	size_t blankLine1 = _output.find("\r\n\r\n");
-	size_t blankLine2 =  _output.find("\n\n"); 
-	if (blankLine1 == std::string::npos && blankLine1 == std::string::npos)
+	size_t crlf = _output.find("\r\n\r\n");
+	size_t lf =  _output.find("\n\n"); 
+	if (crlf == std::string::npos && lf == std::string::npos)
 		return SetCgiError(out, 502);
 	size_t sep, sepLen;
-	if (blankLine2 == std::string::npos || (blankLine1 != std::string::npos && blankLine1 < blankLine2))
+	// find if the first one exist, and make sure that it exist first
+	if (lf == std::string::npos || (crlf != std::string::npos && crlf < lf))
 	{
-		sep = blankLine1;
+		sep = crlf;
 		sepLen = 4;
 	}
 	else
 	{
-		sep = blankLine2;
+		sep = lf;
 		sepLen = 2;
 	}
 	std::string head = _output.substr(0, sep);
 	out.body = _output.substr(sep + sepLen);
-	// parse header lines - is this be done by HTTP?
+	
+	// 3. parse header lines
+	bool hasStatus = false;
+	bool hasLocation = false;
+	bool hasContentType = false;
+	std::istringstream iss(head);
+	std::string line;
+	while(std::getline(iss, line))	// delimiter is \n
+	{
+		if (!line.empty() && line[line.size() - 1] == '\r')
+			line.erase(line.size() - 1);
+		if (line.empty())
+			continue ;
+		size_t colon = line.find(':');
+		if (colon == std::string::npos)
+			return SetCgiError(out, 502);
+		std::string name = trim(line.substr(0,colon));
+		std::string value = trim(line.substr(colon + 1));
+		if (isHeaderName(name))
+			return SetCgiError(out, 502);
+		std::string lname = toLower(name);
+		if (lname == "status")
+		{
+			int code = parseStatus(value);
+			if (code == -1)
+				return SetCgiError(out, 502);
+			out.status = code;
+			hasStatus = true;
+		}
+		// these header should not be taken from the script, depends on the real output produced
+		else if (lname == "connection" || lname == "keep-alive" || lname == "transfer-encoding" || lname == "content-length")
+			continue ;
+		else 
+		{
+			if (lname == "location")
+				hasLocation = true;
+			else if (lname == "content-type")
+				hasContentType = true;
+			if (out.headers.count(name))	// if got duplicate headers, combine them
+				out.headers[name] += ", " + value;
+			else
+				out.headers[name] = value;
+		}
+	}
+
+	// 4. rules from CGI Spec
+	if (!hasStatus && hasLocation)
+		out.status = 302;	// Location without status = redirect
+	if (!hasStatus && out.headers.empty())
+		return SetCgiError(out, 502);
+	if (!hasLocation && !hasContentType && !out.body.empty())
+		return SetCgiError(out, 502);
+
 	return true;
 }
 

@@ -35,3 +35,4 @@ eg: http://localhost:8000
 2. [Practical Nginx: A Beginner’s Step-by-Step Project Guide](https://mohammadtaheri.medium.com/practical-nginx-a-beginners-step-by-step-project-guide-6f4c7540c06f)
 3. [CGI Environment Variables](https://www.cgi101.com/book/ch3/text.html)
 4. [Non-blocking I/O](https://www.geeksforgeeks.org/c/non-blocking-io-with-pipes-in-c/)
+5. [RFC 3875: The Common Gateway Interface (CGI) Version 1.1](https://www.rfc-editor.org/info/rfc3875/)

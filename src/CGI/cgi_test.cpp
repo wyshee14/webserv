@@ -18,7 +18,7 @@ int main (int argc, char **argv)
 	//     scriptPath.substr(slash == std::string::npos ? 0 : slash + 1);
 
 	const std::string ext = ".py";
-	std::string uriPath = "cgi-bin/echo.py/user/42";
+	std::string uriPath = "/cgi-bin/echo.py/user/42";
 	std::string scriptName;
 	std::string pathInfo;
 	// 1. check is cgi request
@@ -40,6 +40,9 @@ int main (int argc, char **argv)
 	req.scriptPath = scriptPath;
 	req.interpreter = "/usr/bin/python3";
 	req.scriptName = scriptName;
+	req.pathInfo = pathInfo;
+	req.serverName = "localhost";
+	req.remoteAddress = "127.0.0.1";
 	req.queryString = "name=Bob";
 	req.contentType = "application/x-www-form-urlencoded";
 	req.body = "name=Bob&message=hello+world";
@@ -47,14 +50,23 @@ int main (int argc, char **argv)
 	req.serverPort = 8080;
 	req.headers["user-Agent"] = "test";
 
+	
 	CgiHandler cgi(req);
-	std::string out = cgi.runNonBlocking();
-	std::cout << "---CGI OUTPUT---\n" << out;
-	std::cout << "----exit status: " << cgi.getExitStatus() << std::endl;
+	try
+	{
+		std::string out = cgi.runNonBlocking();
+		std::cout << "---CGI OUTPUT---\n" << out;
+		std::cout << "----exit status: " << cgi.getExitStatus() << std::endl;
+	}
+	catch(const std::exception& e)
+	{
+		std::cerr << e.what() << '\n';
+	}
+	
 
 	// after get the output, check the response, and build response
 	CgiResponse res;
-	if (! cgi.interpret(res))
+	if (! cgi.validateCgiResponse(res))
 	{
 		std::cout << "error" << std::endl;
 	}

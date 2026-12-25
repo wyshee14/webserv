@@ -16,6 +16,9 @@ struct CgiRequest {
 	std::string scriptPath;     // root + scriptName
 	std::string interpreter;    //from config
 	std::string scriptName;     // URI path
+	std::string pathInfo;
+	std::string serverName;
+	std::string remoteAddress;
 	std::string queryString;
 	std::string body;
 	std::string contentType;
@@ -65,7 +68,7 @@ class CgiHandler {
 		void closeIn();
 		void closeOut();
 		bool isTimedOut(std::time_t now) const;
-		int interpret(CgiResponse &res);
+		bool validateCgiResponse(CgiResponse &res);
 		
 		// Getter
 		int getExitStatus() const;
