@@ -4,35 +4,62 @@
 
 int main (int argc, char **argv)
 {
-    if (argc != 2)
-    {
-        std::cerr << "Usage: " << argv[0] << " <script.py|script-path>" << std::endl;
-        return 2;
-    }
+	if (argc != 2)
+	{
+		std::cerr << "Usage: " << argv[0] << " <script.py|script-path>" << std::endl;
+		return 2;
+	}
 
-    std::string scriptPath(argv[1]);
-    if (scriptPath.find('/') == std::string::npos)
-        scriptPath = "data/cgi-bin/" + scriptPath;
-    size_t slash = scriptPath.find_last_of('/');
-    std::string scriptName = "/cgi-bin/" +
-        scriptPath.substr(slash == std::string::npos ? 0 : slash + 1);
+	std::string scriptPath(argv[1]);
+	if (scriptPath.find('/') == std::string::npos)
+		scriptPath = "data/cgi-bin/" + scriptPath;
+	// size_t slash = scriptPath.find_last_of('/');
+	// std::string scriptName = "/cgi-bin/" +
+	//     scriptPath.substr(slash == std::string::npos ? 0 : slash + 1);
 
-    CgiRequest req;
-    req.method = "POST";
-    req.scriptPath = scriptPath;
-    req.interpreter = "/usr/bin/python3";
-    req.scriptName = scriptName;
-    req.queryString = "name=Bob";
-    req.contentType = "application/x-www-form-urlencoded";
-    req.body = "name=Bob&message=hello+world";
-    req.serverAddress = "127.0.0.1";
-    req.serverPort = 8080;
-    req.headers["user-Agent"] = "test";
+	const std::string ext = ".py";
+	std::string uriPath = "cgi-bin/echo.py/user/42";
+	std::string scriptName;
+	std::string pathInfo;
+	// 1. check is cgi request
+	// TODO: Parameter to be change to when get the real request from http part
+	if (!isCgiRequest(ext, uriPath, scriptName, pathInfo))
+	{
+		std::cout << "Not cgi request, proceed to http" << std::endl;
+		return 1;
+	}
+	// 2. check the script is regualt=r file
+	if (checkScript(scriptPath)!= 0)
+	{
+		std::cout << "Script cannot be read" << std::endl;
+		return 1;
+	}
+	
+	CgiRequest req;
+	req.method = "GET";
+	req.scriptPath = scriptPath;
+	req.interpreter = "/usr/bin/python3";
+	req.scriptName = scriptName;
+	req.queryString = "name=Bob";
+	req.contentType = "application/x-www-form-urlencoded";
+	req.body = "name=Bob&message=hello+world";
+	req.serverAddress = "127.0.0.1";
+	req.serverPort = 8080;
+	req.headers["user-Agent"] = "test";
 
-    CgiHandler rq(req);
-    std::string out = rq.runBlocking();
-    std::cout << "---CGI OUTPUT---\n" << out;
-    std::cout << "----exit status: " << rq.getExitStatus() << std::endl;
+	CgiHandler cgi(req);
+	std::string out = cgi.runNonBlocking();
+	std::cout << "---CGI OUTPUT---\n" << out;
+	std::cout << "----exit status: " << cgi.getExitStatus() << std::endl;
 
-    return 0;
+	// after get the output, check the response, and build response
+	CgiResponse res;
+	if (! cgi.interpret(res))
+	{
+		std::cout << "error" << std::endl;
+	}
+	std::cout << "---CGI RESPONSE---" << std::endl;
+	std::cout << "status:" << res.status << std::endl;
+
+	return 0;
 }
