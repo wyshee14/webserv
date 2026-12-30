@@ -53,3 +53,12 @@ size_t Webserv::findServerByEndpoint(const std::string &raddress, uint16_t rport
 	}
 	throw std::out_of_range("No server configuration matches the endpoint");
 }
+
+int Webserv::Masterprocessor() {
+	MasterProcess factory(getServers());
+	if (factory.SocketBuilder() == 1)
+		return (1);
+	Multiplexer event(factory.getlsocs());
+	event.eventLoop();
+	return (0);
+}
