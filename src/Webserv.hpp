@@ -5,6 +5,8 @@
 # include "ConfigParsing/ServerConfig.hpp"
 # include "ConfigParsing/LocationConfig.hpp"
 # include "ConfigParsing/RequestConfig.hpp"
+# include "EventLoop/Multiplexer.hpp";
+# include "EventLoop/MasterProcess.hpp";
 
 class Webserv {
 	private:
@@ -18,6 +20,7 @@ class Webserv {
 		void processConfig(const std::string &configPath);
 		RequestConfig requestConfig(const std::string &requestPath, size_t serverIndex = 0) const;
 		size_t findServerByEndpoint(const std::string &localIp, uint16_t localPort) const;
+		int Masterprocessor();
 
 };
 
