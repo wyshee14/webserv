@@ -52,7 +52,7 @@ handling::handling()
     hasContentLength = 0;
 }
 
-int handling::mustCloseByhandlingRules()
+int handling::mustCloseByHandlingRules()
 {
     std::map<std::string, std::string>::const_iterator it =
       header.find("connection");
