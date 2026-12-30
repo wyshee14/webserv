@@ -5,7 +5,7 @@
 # include <string>
 # include <map>
 # include <cstddef>
-#include "stringUtils.hpp"
+#include "string.hpp"
 
 class handling
 {
