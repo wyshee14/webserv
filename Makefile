@@ -15,6 +15,7 @@ SRC = src/main.cpp \
 	  src/EventLoop/MasterProcess.cpp src/EventLoop/ListenSocket.cpp \
 	  src/EventLoop/Multiplexer.cpp src/EventLoop/EventException.cpp \
 	  src/EventLoop/Client.cpp src/EventLoop/temp.cpp \
+	  src/ConfigParsing/RequestConfig.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
