@@ -198,6 +198,7 @@ void Multiplexer::eventLoop() {
 					close(connec);
 					continue;
 				}
+				ClientObj.setClientIpPort(&clientsock);
 				if (epoll_ctl(epollfd, EPOLL_CTL_ADD, connec, &ev) == -1)
 				{
 					this->clientToListen.erase(connec);
@@ -210,7 +211,7 @@ void Multiplexer::eventLoop() {
 					it->second.push_back(connec);
 					this->clientToListen[connec] = ready_fd;
 					std::cout << "client socket successfully added to epoll\n";
-					printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
+					// printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
 				}
 			}
 			else
@@ -249,7 +250,7 @@ void Multiplexer::eventLoop() {
 						epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 						removeClientfd(session, this->listSocks, this->clientToListen, this->clientFdToObject);
 						close(session);
-						printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
+						// printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
 						continue;
 					}
 					else

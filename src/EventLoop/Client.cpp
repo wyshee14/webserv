@@ -1,6 +1,6 @@
 #include "Client.hpp"
 
-Client::Client() : _port(0), _closeConnection(false), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
+Client::Client() : _serverPort(0), _closeConnection(false), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)) {
 	std::cout << "Client object created" << std::endl;
 }
 
@@ -8,14 +8,14 @@ void Client::processBytes() {
 	if (_parser.getParserState() == RESPONSE)
 		_parser.setParserState(READING_HEADER);
 		
-	parserstate statement = _parser.parsing(_recvBuffer, _port, _Ip);
+	parserstate statement = _parser.parsing(_recvBuffer, _serverPort, _serverIp);
 	// std::cout << statement << std::endl;
 	if (statement == READING_BODY)
 	{
 		std::time_t now = std::time(NULL);
 		updateActivity(now);
 	}
-	if (statement == RESPONSE)
+	else if (statement == RESPONSE)
 	{
 		// std::cout << "----------i am inside process bytes and it is in response state-----------" << std::endl;
 		_requestCount += 1;
@@ -38,11 +38,22 @@ int Client::setIpPort(int session, std::map<int, int> &clientToListen)
 	ss << (int)bytes[0] << "." << (int)bytes[1] << "." 
    		<< (int)bytes[2] << "." << (int)bytes[3];
 
-	this->_Ip = ss.str();
-	this->_port = ntohs(info.sin_port);
-	// std::cout << "*setIpPort*" << "\nIP: " << this->_Ip << "\n" << "Port: " << this->_port << std::endl;
+	this->_serverIp = ss.str();
+	this->_serverPort = ntohs(info.sin_port);
+	std::cout << "*setIpPort*" << "\nIP: " << this->_serverIp << "\n" << "Port: " << this->_serverPort << std::endl;
 	return (0);
 }
+
+void Client::setClientIpPort(sockaddr_in *clientsock) {
+	unsigned char *bytes = (unsigned char *)&(clientsock->sin_addr.s_addr);
+	std::stringstream ss;
+	ss << (int)bytes[0] << "." << (int)bytes[1] << "." 
+   	<< (int)bytes[2] << "." << (int)bytes[3];
+	this->_clientIp = ss.str();
+	this->_clientPort = ntohs(clientsock->sin_port);
+	std::cout << "client port: "<< _clientPort << "\nclient ip: " << ss.str() << std::endl;
+}
+
 
 void Client::updateActivity(std::time_t now) {
 	this->_lastActivity = now;
@@ -89,9 +100,9 @@ std::time_t Client::getLastActivity() {
 	return (_lastActivity);
 }
 
-temp& Client::getTemp() {
-	return (this->_parser);
-}
+// const temp& Client::getTemp() {
+// 	return (this->_parser);
+// }
 
 const int& Client::getRequestCount() {
 	return (this->_requestCount);

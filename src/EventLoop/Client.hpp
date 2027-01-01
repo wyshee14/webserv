@@ -31,8 +31,10 @@ enum TimeoutAction {
 
 class Client {
     private:
-		std::string _Ip;
-		u_int16_t _port;
+		std::string _serverIp;
+		u_int16_t _serverPort;
+		std::string _clientIp;
+		u_int16_t _clientPort;
 		bool _closeConnection;
 		size_t _accumBytes;
 		state _announce;
@@ -45,6 +47,7 @@ class Client {
     public:
         Client();
 		int setIpPort(int session, std::map<int, int> &clientToListen);
+		void setClientIpPort(sockaddr_in *clientsock);
 		void processBytes();
 
 		void updateActivity(std::time_t now);
@@ -55,7 +58,7 @@ class Client {
 		std::time_t getLastActivity();
 		const bool& shouldCloseConnection() const;
 		void setState(state annc);
-		temp& getTemp();
+		// const temp& getTemp();
 		const int& getRequestCount();
 		const size_t& getAccumBytes();
 		void setAccumBytes(size_t bytes);

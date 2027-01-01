@@ -24,7 +24,7 @@ class temp {
 		temp();
 		void setParserState(parserstate state);
 		parserstate getParserState();
-		parserstate engine(std::string& write_buffer, const int& requestCount, bool& connectionClose);
+		void engine(std::string& write_buffer, const int& requestCount, bool& connectionClose);
 		parserstate parsing(std::string& recv_buffer, u_int16_t& port, std::string &Ip);
 		~temp();
 
