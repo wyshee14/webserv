@@ -1,6 +1,7 @@
 #include "Multiplexer.hpp"
 #include <errno.h>
 #include <vector>
+# include "../CGI/CgiHandler.hpp"
 
 Multiplexer::Multiplexer(const std::vector<ListenSocket>& ltsocks)  : epollfd(-1) {
 	// std::vector<ListenSocket>::const_iterator it;
@@ -233,7 +234,12 @@ void Multiplexer::eventLoop() {
 							ClientObj.setState(READING);
 						}
 						ClientObj.processBytes();
-						if (ClientObj.getState() == WRITING)
+						if (ClientObj.getIsCgiPending())
+						{
+							ClientObj.resetCgiPending();
+							startCgi(session, ClientObj);
+						}
+						else if (ClientObj.getState() == WRITING)
 						{
 							epoll_event ev;
 							ev.data.fd = session;
@@ -324,4 +330,12 @@ void Multiplexer::eventLoop() {
 
 Multiplexer::~Multiplexer() {
 	std::cout << "Multiplexer object destroyed" << std::endl;
+}
+
+void Multiplexer::startCgi(int clientfd, Client &client)
+{
+	const CgiRequest &req = client.getCgiRequest();
+	// TODO: add fork process here
+	client.setState(CGI_RUNNING);
+	client.updateActivity(std::time(NULL));
 }

@@ -14,6 +14,7 @@
 # include "ListenSocket.hpp"
 # include "EventException.hpp"
 # include "Client.hpp"
+# include "../CGI/CgiHandler.hpp"
 
 # define MAX_VALUE 10
 # define BUFFERSIZE 4096
@@ -26,6 +27,8 @@ class Multiplexer {
 		int									epollfd;
 		epoll_event							ev;
 		epoll_event							events[MAX_VALUE];
+		std::map<int, CgiHandler*> 			clientfdToCgiHandler;
+		std::map<int, int> 					cgifdToClientfd;
 	public:
 		Multiplexer(const std::vector<ListenSocket>& ltsocks);
 		void epollCreation();
@@ -33,6 +36,7 @@ class Multiplexer {
 		void timeoutHandler();
 		void eventLoop();
 		~Multiplexer();
+		void startCgi(int clientfd, Client &client);
 };
 
 #endif

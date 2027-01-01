@@ -10,6 +10,7 @@
 enum parserstate {
 	READING_HEADER,
 	READING_BODY,
+	CGI,
 	RESPONSE,
 	ERROR
 };

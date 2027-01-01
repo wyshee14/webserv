@@ -8,7 +8,8 @@
 # include <iostream>
 # include <stdint.h> 
 
-# ifdef CGI_TIMEOUT
+# ifndef CGI_TIMEOUT
+# 	define CGI_TIMEOUT 60
 #endif
 
 // get from http 
@@ -70,6 +71,7 @@ class CgiHandler {
 		void closeOut();
 		bool isTimedOut(std::time_t now) const;
 		bool validateCgiResponse(CgiResponse &res);
+		void timeout();
 		
 		// Getter
 		int getExitStatus() const;

@@ -2,7 +2,9 @@ NAME = webserv
 
 CC = c++
 
-CFLAGS = -Wall -Wextra -Werror -g -std=c++98 #-fsanitize=address
+CFLAGS = -Wall -Wextra -Werror -g -std=c++98 -DCGI_TIMEOUT=3 #-fsanitize=address
+
+#SRC = src/CGI/cgi_test.cpp src/CGI/CgiHandler.cpp
 
 SRC = src/main.cpp \
 	  src/Webserv.cpp \
@@ -15,6 +17,7 @@ SRC = src/main.cpp \
 	  src/EventLoop/MasterProcess.cpp src/EventLoop/ListenSocket.cpp \
 	  src/EventLoop/Multiplexer.cpp src/EventLoop/EventException.cpp \
 	  src/EventLoop/Client.cpp src/EventLoop/temp.cpp \
+	  src/CGI/CgiHandler.cpp
 
 OBJ = $(SRC:.cpp=.o)
 

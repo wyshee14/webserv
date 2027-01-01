@@ -668,3 +668,9 @@ bool isCgiRequest(const std::string &ext, const std::string &uriPath, std::strin
 	}
 	return false;
 }
+
+void CgiHandler::timeout()
+{
+	_timedOut = true;
+	killChild();
+}
