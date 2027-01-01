@@ -63,7 +63,7 @@ parserstate temp::parsing(std::string& recv_buffer, u_int16_t& port, std::string
     return _state;
 }
 
-parserstate temp::engine(std::string& write_buffer, const int& requsetCount, bool& connectionClose) {
+void temp::engine(std::string& write_buffer, const int& requsetCount, bool& connectionClose) {
 	// std::cout << "*engine* before append: " << write_buffer << std::endl;
 	// std::cout << "_header: " << _header << std::endl;
 	// std::cout << "_body: " << _body << std::endl;
@@ -80,7 +80,7 @@ parserstate temp::engine(std::string& write_buffer, const int& requsetCount, boo
 	// std::cout << "engine: " << write_buffer << std::endl;
 	_header.clear();
 	_body.clear();
-	return _state;
+	return;
 }
 
 temp::~temp() {
