@@ -1,5 +1,5 @@
 #include "engine.hpp"
-#include "fileHandler.hpp"
+#include "util.hpp"
 
 std::string phraseForStatusEngine(int status)
 {
@@ -80,7 +80,7 @@ std::string Engine::buildErrorResponse(int status,int c,const ServerConfig& serv
         std::string path =
             serv.getRoot() + errorPage->second;
 
-        fileHandler handler;
+        util handler;
 
         if (handler.fileExists(path))
         {
@@ -132,7 +132,7 @@ std::string Engine::buildErrorResponse(int status,int c,const RequestConfig& req
 	{
 		std::string path = req.getRoot() + errorPage->second;
 
-		fileHandler handler;
+		util handler;
 
 		if (handler.fileExists(path))
 		{
