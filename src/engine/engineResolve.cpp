@@ -107,27 +107,27 @@ int ensureDirectoryExistsEngine(const std::string& dir)
     return S_ISDIR(st.st_mode) ? 1 : 0;
 }
 
-std::string Engine::resolveRequest(http& input,int c,const RequestConfig& route)
+std::string Engine::resolveRequest(handling& input,int c,const RequestConfig& r)
 {
-    if (!route.getRedirectTarget().empty())
+    if (!r.getRedirectTarget().empty())
     {
-        return buildRedirectResponse(route.getRedirectCode(),route.getRedirectTarget(),c);
+        return buildRedirectResponse(r.getRedirectCode(),r.getRedirectTarget(),c);
     }
 
     if (input.getMethod() == "GET")
 	{
-        return processGet(input, c, route);
+        return processGet(input, c, r);
 	}
 
     if (input.getMethod() == "POST")
     {    
-	    return processPost(input, c, route);
+	    return processPost(input, c, r);
 	}
 
     if (input.getMethod() == "DELETE")
     {    
-		return processDelete(input, c, route);
+		return processDelete(input, c, r);
 	}
 
-    return buildErrorResponse(405, c, route, methodNotAllowedHeaders(route));
+    return buildErrorResponse(405, c, r, methodNotAllowedHeaders(r));
 }

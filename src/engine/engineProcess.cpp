@@ -1,9 +1,7 @@
 #include "engine.hpp"
 #include "util.hpp"
 
-
-
-std::string Engine::processGet(http& input, int c, const RequestConfig& config)
+std::string Engine::processGet(handling& input, int c, const RequestConfig& config)
 {
     if (checkPath(input.getPath()))
 	{
@@ -64,7 +62,7 @@ std::string Engine::processGet(http& input, int c, const RequestConfig& config)
 	return buildStandardResponse(200,content,c);
 }
 
-std::string Engine::processPost(http& input,int c,const RequestConfig& config)
+std::string Engine::processPost(handling& input,int c,const RequestConfig& config)
 {
 	if (checkPath(input.getPath()))
 	{
@@ -103,7 +101,7 @@ std::string Engine::processPost(http& input,int c,const RequestConfig& config)
     return buildStandardResponse(201, "Created", c);
 }
 
-std::string Engine::processDelete(http& input,int c,const RequestConfig& config)
+std::string Engine::processDelete(handling& input,int c,const RequestConfig& config)
 {
     if (checkPath(input.getPath()))
 	{
