@@ -6,7 +6,7 @@ Client::Client() : _port(0), _closeConnection(false), _accumBytes(0), _announce(
 }
 
 void Client::processBytes() {
-	if (_parser.getParserState() == RESPONSE)
+	if (_parser.getParserState() == RESPONSE || _parser.getParserState() == CGI)
 		_parser.setParserState(READING_HEADER);
 		
 	parserstate statement = _parser.parsing(_recvBuffer, _port, _Ip);
@@ -16,11 +16,10 @@ void Client::processBytes() {
 		std::time_t now = std::time(NULL);
 		updateActivity(now);
 	}
-	else if (statement == CGI && !_isCgiPending)
+	else if (statement == CGI)
 	{
 		_cgiReq = buildCgiRequest(_parser);	// TODO: To be added when get http parser
 		_isCgiPending = true;
-		_parser.setParserState(RESPONSE);
 	}
 	if (statement == RESPONSE)
 	{

@@ -105,8 +105,9 @@ void printMapClientfdsObjects(std::map<int, std::vector<int> >& list, std::map<i
 	std::cout << "-------------------{End of Print}--------------------\n" << std::endl;
 }
 
-void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist)
+void Multiplexer::removeClientfd(int session, std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist)
 {
+	releaseCgi(session);
 	int listen = reverselist[session];
 	std::vector<int>& clients =  list[listen];
 	clients.erase(remove(clients.begin(), clients.end(), session), clients.end());
@@ -141,7 +142,6 @@ void Multiplexer::timeoutHandler() {
             	"Connection: close\r\n\r\n"
         	);
 			iter->second.setCloseConnection();
-			releaseCgi(iter->first);
 			iter->second.setState(WRITING);
 			iter->second.updateActivity(now);
 			epoll_event ev;
@@ -241,28 +241,16 @@ void Multiplexer::eventLoop() {
 					{
 						ClientObj.getRecvBuffer().append(buffer, bytes_read);
 						
-						if (ClientObj.getState() == IDLE)
+						if (ClientObj.getState() != CGI_RUNNING)
 						{
-							std::time_t now = std::time(NULL);
-							ClientObj.updateActivity(now);
-							ClientObj.setState(READING);
-						}
-						ClientObj.processBytes();
-						if (ClientObj.getIsCgiPending())
-						{
-							ClientObj.resetCgiPending();
-							if (startCgi(session, ClientObj))
+							if (ClientObj.getState() == IDLE)
 							{
-								ClientObj.setState(CGI_RUNNING);
-								ClientObj.updateActivity(std::time(NULL));
+								std::time_t now = std::time(NULL);
+								ClientObj.updateActivity(now);
+								ClientObj.setState(READING);
 							}
-						}
-						else if (ClientObj.getState() == WRITING)
-						{
-							epoll_event ev;
-							ev.data.fd = session;
-							ev.events = EPOLLIN | EPOLLOUT;
-							epoll_ctl(epollfd, EPOLL_CTL_MOD, session, &ev);
+							ClientObj.processBytes();
+							afterParse(ClientObj, session);
 						}
 					}
 					else if (bytes_read == 0)
@@ -318,7 +306,6 @@ void Multiplexer::eventLoop() {
 							if (!ClientObj.getRecvBuffer().empty())
 								ClientObj.getRecvBuffer().clear();
 							ClientObj.resetBytes();
-							releaseCgi(session);
 							epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 							removeClientfd(session, listSocks, clientToListen, clientFdToObject);
 							close(session);
@@ -331,6 +318,7 @@ void Multiplexer::eventLoop() {
 							std::time_t now = std::time(NULL);
 							ClientObj.updateActivity(now);
 							ClientObj.processBytes();
+							afterParse(ClientObj, session);
 						}
 						if (ClientObj.getState() != WRITING)
 						{
@@ -348,6 +336,14 @@ void Multiplexer::eventLoop() {
 }
 
 Multiplexer::~Multiplexer() {
+	if (!this->clientfdToCgiHandler.empty())
+	{
+		std::map<int, CgiHandler*>::const_iterator it;
+		for (it = clientfdToCgiHandler.begin(); it != clientfdToCgiHandler.end(); it++)
+		{
+			releaseCgi(it->first);
+		}
+	}
 	std::cout << "Multiplexer object destroyed" << std::endl;
 }
 
@@ -399,9 +395,12 @@ void Multiplexer::handleCgiEvent(int pipefd)
 {
 	std::map<int,int>::iterator it = cgifdToClientfd.find(pipefd);
 	if (it == cgifdToClientfd.end())
-		return ;	//stale event
+		return ;
 	int clientfd = it->second;
-	CgiHandler *h = clientfdToCgiHandler[clientfd];
+	std::map<int, CgiHandler*>::iterator it2 = clientfdToCgiHandler.find(clientfd);
+	if (it2 == clientfdToCgiHandler.end())
+		return ;
+	CgiHandler *h = it2->second;
 
 	if (pipefd == h->getInFd())		// parent writes request body to child to read
 	{
@@ -493,5 +492,25 @@ void Multiplexer::checkCgiTimeout()
 	for(size_t i = 0; i < done.size(); i++)
 	{
 		finishCgi(done[i],0);
+	}
+}
+
+void Multiplexer::afterParse(Client &ClientObj, int session)
+{
+	if (ClientObj.getIsCgiPending())
+	{
+		ClientObj.resetCgiPending();
+		if (startCgi(session, ClientObj))
+		{
+			ClientObj.setState(CGI_RUNNING);
+			ClientObj.updateActivity(std::time(NULL));
+		}
+	}
+	else if (ClientObj.getState() == WRITING)
+	{
+		epoll_event ev;
+		ev.data.fd = session;
+		ev.events = EPOLLIN | EPOLLOUT;
+		epoll_ctl(epollfd, EPOLL_CTL_MOD, session, &ev);
 	}
 }

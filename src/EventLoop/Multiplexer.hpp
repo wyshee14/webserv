@@ -43,7 +43,8 @@ class Multiplexer {
 		void finishCgi(int clientfd, int status);
 		void releaseCgi(int clientfd);
 		void checkCgiTimeout();
-
+		void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::map<int, int >& reverselist, std::map<int, Client>& Clientlist);
+		void afterParse(Client &ClientObj, int session);
 };
 
 #endif
