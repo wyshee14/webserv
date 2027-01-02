@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <vector>
 # include "../CGI/CgiHandler.hpp"
+# include <signal.h>
 
 Multiplexer::Multiplexer(const std::vector<ListenSocket>& ltsocks)  : epollfd(-1) {
 	// std::vector<ListenSocket>::const_iterator it;
@@ -19,6 +20,11 @@ Multiplexer::Multiplexer(const std::vector<ListenSocket>& ltsocks)  : epollfd(-1
 	// {
 	// 	std::cout << iter->first << std::endl;
 	// }
+
+	// to ignore SIGPIPE error when writes to a closed pipe, which would kills the server
+	// with this, write returns -1 with EPIPE
+	signal(SIGPIPE, SIG_IGN);   // writing to a dead child
+
 	std::cout << "Multiplexer object created" << std::endl; 
 }
 
@@ -110,6 +116,8 @@ void removeClientfd(int session, std::map<int, std::vector<int> >& list, std::ma
 
 
 void Multiplexer::timeoutHandler() {
+	checkCgiTimeout();
+
 	std::map<int, Client>::iterator iter;
 	std::time_t now = std::time(NULL);
 	iter = clientFdToObject.begin();
@@ -133,6 +141,7 @@ void Multiplexer::timeoutHandler() {
             	"Connection: close\r\n\r\n"
         	);
 			iter->second.setCloseConnection();
+			releaseCgi(iter->first);
 			iter->second.setState(WRITING);
 			iter->second.updateActivity(now);
 			epoll_event ev;
@@ -242,9 +251,11 @@ void Multiplexer::eventLoop() {
 						if (ClientObj.getIsCgiPending())
 						{
 							ClientObj.resetCgiPending();
-							startCgi(session, ClientObj);
-							ClientObj.setState(CGI_RUNNING);
-							ClientObj.updateActivity(std::time(NULL));
+							if (startCgi(session, ClientObj))
+							{
+								ClientObj.setState(CGI_RUNNING);
+								ClientObj.updateActivity(std::time(NULL));
+							}
 						}
 						else if (ClientObj.getState() == WRITING)
 						{
@@ -307,6 +318,7 @@ void Multiplexer::eventLoop() {
 							if (!ClientObj.getRecvBuffer().empty())
 								ClientObj.getRecvBuffer().clear();
 							ClientObj.resetBytes();
+							releaseCgi(session);
 							epoll_ctl(epollfd, EPOLL_CTL_DEL, session, NULL);
 							removeClientfd(session, listSocks, clientToListen, clientFdToObject);
 							close(session);
@@ -354,15 +366,14 @@ void Multiplexer::unregisterCgifromEpoll(int fd)
 	cgifdToClientfd.erase(fd);
 }
 
-void Multiplexer::startCgi(int clientfd, Client &client)
+bool Multiplexer::startCgi(int clientfd, Client &client)
 {
 	const CgiRequest &req = client.getCgiRequest();
 	int code = checkScript(req.scriptPath);
 	if (code != 0)
 	{
-		CgiResponse res;
-		res.status = code;
-		return ;
+		finishCgi(clientfd, code);		// switch to WRITING state without running CGI
+		return false;
 	}
 
 	CgiHandler *h = new CgiHandler(req);
@@ -373,15 +384,15 @@ void Multiplexer::startCgi(int clientfd, Client &client)
 	catch (const std::exception& e)
 	{
 		delete h;
-		CgiResponse res;
-		res.status = 500;
-		return;
+		finishCgi(clientfd, 500);
+		return false;
 	}
 
 	clientfdToCgiHandler[clientfd] = h;		//map client fd to cgi handler object
 	registerCgiToEpoll(h->getOutFd(), EPOLLIN, clientfd);
 	if (h->getInFd() != -1)		// when the body is not empty
 		registerCgiToEpoll(h->getInFd(), EPOLLOUT, clientfd);
+	return true;
 }
 
 void Multiplexer::handleCgiEvent(int pipefd)
@@ -412,24 +423,34 @@ void Multiplexer::handleCgiEvent(int pipefd)
 			// 3. the script reads only part of it based on content length
 			if (h->getInFd() != -1)
 			{
-				unregisterCgifromEpoll(pipefd);
+				unregisterCgifromEpoll(h->getInFd());
 				h->closeIn();
 			}
 		}
 	}
 	if (h->isFinished() && h->tryReap())
 	{
-		finishCgi(clientfd);
+		finishCgi(clientfd, 0);
 	}
 }
 
-void Multiplexer::finishCgi(int clientfd)
+void Multiplexer::finishCgi(int clientfd, int status)
 {
 	CgiResponse res;
-	clientfdToCgiHandler[clientfd]->generateCgiResponse(res);
-	releaseCgi(clientfd);
+	
+	if (clientfdToCgiHandler.count(clientfd))
+	{
+		clientfdToCgiHandler[clientfd]->generateCgiResponse(res);
+		releaseCgi(clientfd);
+	}
+	else
+		res.status = status;
 
-	Client &c = clientFdToObject[clientfd];
+
+	std::map<int, Client>::iterator it = clientFdToObject.find(clientfd);
+	if (it == clientFdToObject.end())
+		return ;
+	Client &c = it->second;
 	// TODO: To be added when get http response body structure
 	// c.getSendBuffer() = buildHttpResponse(res);	
 	c.setState(WRITING);
@@ -452,4 +473,25 @@ void Multiplexer::releaseCgi(int clientfd)
 		unregisterCgifromEpoll(h->getOutFd());
 	delete h;
 	clientfdToCgiHandler.erase(it);
+}
+
+void Multiplexer::checkCgiTimeout()
+{
+	std::time_t now = std::time(NULL);
+	std::vector<int> done;
+	for(std::map<int, CgiHandler*>::iterator it = clientfdToCgiHandler.begin(); it != clientfdToCgiHandler.end(); it++)
+	{
+		CgiHandler *h = it->second;
+		if (h->isFinished() && h->tryReap())
+			done.push_back(it->first);
+		else if (h->isTimedOut(now))
+		{
+			h->timeout();
+			done.push_back(it->first);
+		}
+	}
+	for(size_t i = 0; i < done.size(); i++)
+	{
+		finishCgi(done[i],0);
+	}
 }

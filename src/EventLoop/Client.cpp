@@ -16,10 +16,11 @@ void Client::processBytes() {
 		std::time_t now = std::time(NULL);
 		updateActivity(now);
 	}
-	else if (statement == CGI)
+	else if (statement == CGI && !_isCgiPending)
 	{
 		_cgiReq = buildCgiRequest(_parser);	// TODO: To be added when get http parser
 		_isCgiPending = true;
+		_parser.setParserState(RESPONSE);
 	}
 	if (statement == RESPONSE)
 	{

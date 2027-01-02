@@ -341,7 +341,7 @@ static void setNonBlocking(int fd)
 static void setCloexec(int fd)
 {
 	// sets the close-on-exec flag on file descriptor
-	// close this fd when execve succeeds
+	// file descriptor will automatically be closed during a successful execve
 	fcntl(fd, F_SETFD, FD_CLOEXEC);
 }
 
