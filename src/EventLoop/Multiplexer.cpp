@@ -336,14 +336,9 @@ void Multiplexer::eventLoop() {
 }
 
 Multiplexer::~Multiplexer() {
-	if (!this->clientfdToCgiHandler.empty())
-	{
-		std::map<int, CgiHandler*>::const_iterator it;
-		for (it = clientfdToCgiHandler.begin(); it != clientfdToCgiHandler.end(); it++)
-		{
-			releaseCgi(it->first);
-		}
-	}
+	while (!this->clientfdToCgiHandler.empty())		// check if child is still running
+		releaseCgi(clientfdToCgiHandler.begin()->first);
+
 	std::cout << "Multiplexer object destroyed" << std::endl;
 }
 
