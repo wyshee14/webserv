@@ -70,7 +70,7 @@ class CgiHandler {
 		void closeIn();
 		void closeOut();
 		bool isTimedOut(std::time_t now) const;
-		bool validateCgiResponse(CgiResponse &res);
+		bool generateCgiResponse(CgiResponse &res);
 		void timeout();
 		
 		// Getter

@@ -37,6 +37,12 @@ class Multiplexer {
 		void eventLoop();
 		~Multiplexer();
 		void startCgi(int clientfd, Client &client);
+		void registerCgiToEpoll(int fd, uint32_t event, int clientFd);
+		void unregisterCgifromEpoll(int fd);
+		void handleCgiEvent(int pipefd);
+		void finishCgi(int clientfd);
+		void releaseCgi(int clientfd);
+
 };
 
 #endif

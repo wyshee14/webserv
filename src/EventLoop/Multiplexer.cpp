@@ -214,6 +214,11 @@ void Multiplexer::eventLoop() {
 					printMapClientfdsObjects(this->listSocks, this->clientToListen, this->clientFdToObject);
 				}
 			}
+			else if (cgifdToClientfd.count(ready_fd))
+			{
+				handleCgiEvent(ready_fd);
+				continue ;
+			}
 			else
 			{
 				if ((events[n].events & EPOLLIN) != 0)
@@ -238,6 +243,8 @@ void Multiplexer::eventLoop() {
 						{
 							ClientObj.resetCgiPending();
 							startCgi(session, ClientObj);
+							ClientObj.setState(CGI_RUNNING);
+							ClientObj.updateActivity(std::time(NULL));
 						}
 						else if (ClientObj.getState() == WRITING)
 						{
@@ -332,10 +339,117 @@ Multiplexer::~Multiplexer() {
 	std::cout << "Multiplexer object destroyed" << std::endl;
 }
 
+void Multiplexer::registerCgiToEpoll(int fd, uint32_t event, int clientFd)
+{
+	epoll_event ev;
+	ev.events = event;
+	ev.data.fd = fd;
+	epoll_ctl(this->epollfd, EPOLL_CTL_ADD, fd, &ev);
+	cgifdToClientfd[fd] = clientFd;		// map cgifd to client fd
+}
+
+void Multiplexer::unregisterCgifromEpoll(int fd)
+{
+	epoll_ctl(this->epollfd, EPOLL_CTL_DEL, fd, NULL);
+	cgifdToClientfd.erase(fd);
+}
+
 void Multiplexer::startCgi(int clientfd, Client &client)
 {
 	const CgiRequest &req = client.getCgiRequest();
-	// TODO: add fork process here
-	client.setState(CGI_RUNNING);
-	client.updateActivity(std::time(NULL));
+	int code = checkScript(req.scriptPath);
+	if (code != 0)
+	{
+		CgiResponse res;
+		res.status = code;
+		return ;
+	}
+
+	CgiHandler *h = new CgiHandler(req);
+	try
+	{
+		h->forkProcess(true);
+	}
+	catch (const std::exception& e)
+	{
+		delete h;
+		CgiResponse res;
+		res.status = 500;
+		return;
+	}
+
+	clientfdToCgiHandler[clientfd] = h;		//map client fd to cgi handler object
+	registerCgiToEpoll(h->getOutFd(), EPOLLIN, clientfd);
+	if (h->getInFd() != -1)		// when the body is not empty
+		registerCgiToEpoll(h->getInFd(), EPOLLOUT, clientfd);
+}
+
+void Multiplexer::handleCgiEvent(int pipefd)
+{
+	std::map<int,int>::iterator it = cgifdToClientfd.find(pipefd);
+	if (it == cgifdToClientfd.end())
+		return ;	//stale event
+	int clientfd = it->second;
+	CgiHandler *h = clientfdToCgiHandler[clientfd];
+
+	if (pipefd == h->getInFd())		// parent writes request body to child to read
+	{
+		if (h->writeBody())
+		{
+			unregisterCgifromEpoll(pipefd);
+			h->closeIn();
+		}
+	}
+	else if (pipefd == h->getOutFd())		// parent read response output from child
+	{
+		if (h->readOutput())
+		{
+			unregisterCgifromEpoll(pipefd);
+			h->closeOut();
+			// check when the script ends before the body is written
+			// 1. the script ignores the body (when method is GET)
+			// 2. the script fails early, syntax error
+			// 3. the script reads only part of it based on content length
+			if (h->getInFd() != -1)
+			{
+				unregisterCgifromEpoll(pipefd);
+				h->closeIn();
+			}
+		}
+	}
+	if (h->isFinished() && h->tryReap())
+	{
+		finishCgi(clientfd);
+	}
+}
+
+void Multiplexer::finishCgi(int clientfd)
+{
+	CgiResponse res;
+	clientfdToCgiHandler[clientfd]->generateCgiResponse(res);
+	releaseCgi(clientfd);
+
+	Client &c = clientFdToObject[clientfd];
+	// TODO: To be added when get http response body structure
+	// c.getSendBuffer() = buildHttpResponse(res);	
+	c.setState(WRITING);
+	c.updateActivity(std::time(NULL));
+	epoll_event ev;
+	ev.data.fd = clientfd;
+	ev.events = EPOLLIN | EPOLLOUT;	// switch to EPOLLOUT to write the response
+	epoll_ctl(this->epollfd, EPOLL_CTL_MOD, clientfd, &ev);
+}
+
+void Multiplexer::releaseCgi(int clientfd)
+{
+	std::map<int, CgiHandler*>::iterator it = clientfdToCgiHandler.find(clientfd);
+	if (it == clientfdToCgiHandler.end())
+		return ;
+	CgiHandler *h = it->second;
+	if (h->getInFd() != -1)
+		unregisterCgifromEpoll(h->getInFd());
+	if (h->getOutFd() != -1)
+		unregisterCgifromEpoll(h->getOutFd());
+	delete h;
+	clientfdToCgiHandler.erase(it);
 }

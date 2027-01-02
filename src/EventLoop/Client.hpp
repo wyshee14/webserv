@@ -69,7 +69,7 @@ class Client {
 		bool getIsCgiPending() const;
 		void resetCgiPending();
 		const CgiRequest getCgiRequest() const;
-		void buildCgiRequest(temp _parser);
+		CgiRequest buildCgiRequest(temp _parser);
 		~Client();
 };
 

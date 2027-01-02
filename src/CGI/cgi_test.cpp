@@ -71,7 +71,7 @@ int main (int argc, char **argv)
 
 	// after get the output, check the response, and build response
 	CgiResponse res;
-	if (! cgi.validateCgiResponse(res))
+	if (! cgi.generateCgiResponse(res))
 	{
 		std::cout << "error" << std::endl;
 	}

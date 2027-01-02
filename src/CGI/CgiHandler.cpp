@@ -414,16 +414,19 @@ bool CgiHandler::tryReap()
 {
 	if (_reaped)
 		return true;
-	int st;
-	pid_t r = waitpid(_pid, &st, WNOHANG);
-	if (r == 0)
+	if (_pid <= 0)	// no child to wait for
 		return false;
-	if (r == _pid && WIFEXITED(st))
+	int st;
+	// WNOHANG returns waitpid as 0 immediately without blocking (when the child has no status yet), the loop continues
+	pid_t r = waitpid(_pid, &st, WNOHANG);
+	if (r == 0)		// child is still running, wait again
+		return false;
+	if (r == _pid && WIFEXITED(st))		//child exited successfully
 		_exitStatus = WEXITSTATUS(st);
 	else if (r == _pid && WIFSIGNALED(st))
 		_exitStatus = 128 + WTERMSIG(st);
 	else
-		_exitStatus = -1;
+		_exitStatus = -1;		// waitpid fails
 	_reaped = true;
 	_pid = -1;
 	return true;
@@ -561,7 +564,7 @@ static int parseStatus(const std::string &s)
 
 // true > result is a valid response(any status that return from the script)
 // false > status is 500(script failed), 502 (bad output), 504(timeout)
-bool CgiHandler::validateCgiResponse(CgiResponse &out)
+bool CgiHandler::generateCgiResponse(CgiResponse &out)
 {
 	out.status = 200;
 	out.headers.clear();

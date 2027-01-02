@@ -1,6 +1,7 @@
 #include "Client.hpp"
 
-Client::Client() : _port(0), _closeConnection(false), _accumBytes(0), _announce(IDLE), _requestCount(0), _lastActivity(std::time(NULL)), _isCgiNeeded(false) {
+Client::Client() : _port(0), _closeConnection(false), _accumBytes(0), _announce(IDLE), 
+	_requestCount(0), _lastActivity(std::time(NULL)), _isCgiPending(false) {
 	std::cout << "Client object created" << std::endl;
 }
 
@@ -17,7 +18,7 @@ void Client::processBytes() {
 	}
 	else if (statement == CGI)
 	{
-		_cgiRequest = buildCgiRequest(_parser);	// To be added when get http parser
+		_cgiReq = buildCgiRequest(_parser);	// TODO: To be added when get http parser
 		_isCgiPending = true;
 	}
 	if (statement == RESPONSE)
@@ -142,10 +143,13 @@ const CgiRequest Client::getCgiRequest() const
 	return _cgiReq;
 }
 
-void Client::buildCgiRequest(temp _parser)
+CgiRequest Client::buildCgiRequest(temp _parser)
 {
+	CgiRequest rq;
+	(void)_parser;
 	// wait for http part function
 	//_cgiReq.method = _parser.getMethod();
+	return rq;
 }
 
 Client::~Client() {
